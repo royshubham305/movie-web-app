@@ -1,92 +1,100 @@
 'use client';
 
 import { useState } from 'react';
-import Link from 'next/link';
-import Image from 'next/image';
-import { IMAGE_BASE_URL } from '@/lib/tmdb';
+import { Loader2 } from 'lucide-react';
+import MovieCard from '@/components/MovieCard';
 import { fetchCategoryMoviesAction } from '@/app/actions/category';
 
-export default function CategoryMovieList({ initialMovies, slug }) {
+export default function CategoryMovieList({ initialMovies, initialTotalPages = 1, slug }) {
   const [movies, setMovies] = useState(initialMovies);
   const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(initialTotalPages);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+
+  const hasMore = page < totalPages;
 
   const loadMore = async () => {
+    if (loading || !hasMore) return;
+
     setLoading(true);
-    const nextPage = page + 1;
-    const data = await fetchCategoryMoviesAction(slug, nextPage);
-    
-    if (data?.results) {
-      setMovies([...movies, ...data.results]);
+    setError('');
+
+    try {
+      const nextPage = page + 1;
+      const data = await fetchCategoryMoviesAction(slug, nextPage);
+
+      if (!data?.results) {
+        throw new Error('No results returned');
+      }
+
+      setMovies((current) => {
+        const seen = new Set(current.map((movie) => movie.id));
+        return [...current, ...data.results.filter((movie) => !seen.has(movie.id))];
+      });
       setPage(nextPage);
+      setTotalPages(data.total_pages || totalPages);
+    } catch (fetchError) {
+      console.error('Failed to load more titles:', fetchError);
+      setError('Could not load more titles. Please try again.');
+    } finally {
+      setLoading(false);
     }
-    setLoading(false);
   };
+
+  if (!movies.length) {
+    return (
+      <p className="border border-white/10 px-6 py-16 text-center text-sm text-muted">
+        No titles found in this category yet.
+      </p>
+    );
+  }
 
   return (
     <>
-      {movies.length > 0 ? (
-        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-6">
-          {movies.map((item, index) => (
-            item.poster_path ? (
-              <Link 
-                href={`/movie/${item.id}`} 
-                key={`${item.id}-${index}`}
-                className="block group"
-              >
-                <div className="relative aspect-[2/3] w-full rounded-lg overflow-hidden border border-slate-700 hover:border-yellow-500 transition-all duration-300">
-                  <Image 
-                    src={item.poster_path?.startsWith('http') ? item.poster_path : `${IMAGE_BASE_URL}${item.poster_path}`}
-                    alt={item.title || item.name}
-                    fill
-                    className="object-cover group-hover:scale-105 transition-transform duration-500"
-                  />
-                  <div className="absolute top-2 right-2 bg-black/80 px-2 py-1 rounded text-yellow-400 font-bold text-xs">
-                    ★ {item.vote_average?.toFixed(1)}
-                  </div>
-                </div>
-                <div className="mt-3">
-                  <h3 className="font-bold text-sm text-white truncate group-hover:text-yellow-400">
-                    {item.title || item.name}
-                  </h3>
-                  <div className="flex justify-between text-xs text-gray-400 mt-1">
-                    <span>{item.release_date?.split('-')[0] || item.first_air_date?.split('-')[0]}</span>
-                    <span className="uppercase border border-gray-600 px-1 rounded text-[10px]">
-                      {item.original_language}
-                    </span>
-                  </div>
-                </div>
-              </Link>
-            ) : null
-          ))}
-        </div>
-      ) : (
-        <div className="text-center py-20 text-gray-400">
-          <p>No content found for this category.</p>
-        </div>
+      <div className="grid grid-cols-2 gap-x-5 gap-y-8 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+        {movies.map((movie) => (
+          <MovieCard key={`${movie.id}-${movie.media_type || ''}`} movie={movie} />
+        ))}
+
+        {loading && hasMore && Array.from({ length: 5 }, (_, index) => (
+          <div key={`skeleton-${index}`} aria-hidden="true">
+            <div className="aspect-[2/3] w-full animate-pulse border border-white/10 bg-raised" />
+            <div className="mt-3 h-4 w-4/5 animate-pulse bg-white/[0.07]" />
+            <div className="mt-2 h-3 w-1/3 animate-pulse bg-white/[0.05]" />
+          </div>
+        ))}
+      </div>
+
+      {error && (
+        <p role="alert" className="mt-8 border border-red-400/25 bg-red-950/20 px-4 py-3 text-sm text-red-200">
+          {error}
+        </p>
       )}
 
-      {movies.length > 0 && (
-        <div className="flex justify-center mt-12">
+      <div className="mt-12 flex flex-col items-center gap-4">
+        {hasMore ? (
           <button
+            type="button"
             onClick={loadMore}
             disabled={loading}
-            className="bg-yellow-500 hover:bg-yellow-400 text-black font-bold py-3 px-8 rounded-full transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
+            className="inline-flex min-w-44 items-center justify-center gap-2 border border-gold/60 px-8 py-3 text-sm font-bold text-gold transition-colors hover:border-gold hover:bg-gold/10 disabled:cursor-not-allowed disabled:opacity-60"
           >
             {loading ? (
               <>
-                <svg className="animate-spin h-5 w-5 text-black" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-                  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-                  <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                </svg>
-                Loading...
+                <Loader2 size={16} aria-hidden="true" className="animate-spin" />
+                Loading…
               </>
             ) : (
-              'Load More Movies'
+              'Load more films'
             )}
           </button>
-        </div>
-      )}
+        ) : (
+          <p className="numeric text-xs text-white/35">
+            End of the list · {movies.length} titles
+          </p>
+        )}
+      </div>
     </>
   );
 }

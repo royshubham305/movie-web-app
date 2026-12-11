@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import Image from 'next/image';
+import { Star } from 'lucide-react';
 import { IMAGE_BASE_URL } from '@/lib/tmdb';
 
 export default function MovieCard({ movie }) {
@@ -9,7 +10,9 @@ export default function MovieCard({ movie }) {
       ? `${IMAGE_BASE_URL}${movie.poster_path}`
       : null;
 
-  const year = movie.release_date?.split('-')?.[0];
+  const title = movie.title || movie.name;
+  const date = movie.release_date || movie.first_air_date;
+  const year = date?.split('-')?.[0];
   const rating = typeof movie.vote_average === 'number'
     ? movie.vote_average
     : movie.vote_average
@@ -17,53 +20,40 @@ export default function MovieCard({ movie }) {
       : null;
 
   return (
-    <Link href={`/movie/${movie.id}`} className="block group focus:outline-none">
-      <div className="relative overflow-hidden rounded-xl bg-slate-900 border border-slate-800 shadow-lg transition-all duration-200 group-hover:-translate-y-1 group-hover:shadow-2xl group-hover:border-slate-700 group-focus-visible:ring-2 group-focus-visible:ring-yellow-500">
-        <div className="relative w-full aspect-[2/3] bg-slate-800">
-          {posterSrc ? (
-            <Image
-              src={posterSrc}
-              alt={movie.title}
-              fill
-              sizes="(max-width: 768px) 50vw, (max-width: 1200px) 25vw, 20vw"
-              className="object-cover transition-transform duration-300 group-hover:scale-[1.04]"
-            />
-          ) : (
-            <div className="absolute inset-0 flex items-center justify-center text-sm text-slate-400">
-              No Poster
-            </div>
-          )}
-
-          <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent" />
-
-          <div className="absolute left-3 right-3 bottom-3 space-y-2">
-            <h3 className="font-bold text-white leading-snug line-clamp-2 drop-shadow">
-              {movie.title}
-            </h3>
-            <div className="flex items-center justify-between text-xs text-slate-200/90">
-              <span className="inline-flex items-center gap-2">
-                {year ? (
-                  <span className="px-2 py-0.5 rounded-full bg-white/10 border border-white/10">
-                    {year}
-                  </span>
-                ) : (
-                  <span className="px-2 py-0.5 rounded-full bg-white/10 border border-white/10">
-                    —
-                  </span>
-                )}
-              </span>
-              {Number.isFinite(rating) ? (
-                <span className="px-2 py-0.5 rounded-full bg-yellow-500/15 text-yellow-300 border border-yellow-500/25 font-semibold">
-                  ★ {rating.toFixed(1)}
-                </span>
-              ) : (
-                <span className="px-2 py-0.5 rounded-full bg-white/10 border border-white/10">
-                  ★ —
-                </span>
-              )}
-            </div>
+    <Link
+      href={`/movie/${movie.id}`}
+      className="group block rounded-sm outline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold"
+    >
+      <div className="relative aspect-[2/3] w-full overflow-hidden border border-white/10 bg-raised transition-colors duration-300 group-hover:border-gold/40">
+        {posterSrc ? (
+          <Image
+            src={posterSrc}
+            alt={title ? `${title} poster` : 'Film poster'}
+            fill
+            sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 20vw"
+            className="object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03]"
+          />
+        ) : (
+          <div className="absolute inset-0 grid place-items-center p-4 text-center">
+            <span className="font-display text-2xl leading-tight text-white/35">{title || 'Untitled'}</span>
           </div>
-        </div>
+        )}
+
+        {Number.isFinite(rating) && rating > 0 && (
+          <span className="numeric absolute right-2 top-2 inline-flex items-center gap-1 bg-ink/80 px-2 py-1 text-[11px] font-semibold text-gold backdrop-blur-sm">
+            <Star size={11} aria-hidden="true" className="fill-gold" />
+            {rating.toFixed(1)}
+          </span>
+        )}
+      </div>
+
+      <div className="pt-3">
+        <h3 className="line-clamp-2 text-[0.95rem] font-semibold leading-snug text-ivory transition-colors group-hover:text-gold">
+          {title || 'Untitled'}
+        </h3>
+        <p className="numeric mt-1 text-xs text-white/45">
+          {year || '—'}
+        </p>
       </div>
     </Link>
   );

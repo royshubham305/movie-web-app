@@ -1,17 +1,31 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import Image from 'next/image';
+import { ArrowLeft, ExternalLink, Loader2, Plus, Trash2, X } from 'lucide-react';
 import { getMoviePosts, updateMoviePost, deleteMoviePost, getAllCustomLists } from '@/app/actions/admin';
+import { sortBoxOfficeRows } from '@/lib/boxoffice';
+
+const FILTERS = [
+  { id: 'all', label: 'All pages' },
+  { id: 'published', label: 'Published' },
+  { id: 'trending', label: 'Trending' },
+  { id: 'popular', label: 'Popular' },
+  { id: 'draft', label: 'Drafts' },
+];
+
+const INPUT =
+  'h-10 w-full border border-white/15 bg-white/[0.04] px-3 text-sm text-ivory outline-none transition-colors placeholder:text-white/45 focus:border-gold/70';
+const LABEL = 'mb-1.5 block text-[11px] uppercase tracking-[0.14em] text-white/55';
+const HINT = 'mt-1.5 text-xs leading-relaxed text-white/35';
 
 export default function MovieEditor() {
   const [posts, setPosts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [selectedPost, setSelectedPost] = useState(null);
-  const [filter, setFilter] = useState('all'); // 'all', 'published', 'trending', 'popular', 'draft'
+  const [filter, setFilter] = useState('all');
   const [customLists, setCustomLists] = useState({ trending: [], popular: [] });
-  
-  // Form State
+
   const [formData, setFormData] = useState({
     id: '',
     title: '',
@@ -21,7 +35,7 @@ export default function MovieEditor() {
     release_date: '',
     rating: '',
     box_office_data: [],
-    published: false
+    published: false,
   });
 
   const [boxDay, setBoxDay] = useState('');
@@ -36,22 +50,16 @@ export default function MovieEditor() {
 
   async function loadPosts() {
     setLoading(true);
-    const [postsResult, listsResult] = await Promise.all([
-      getMoviePosts(),
-      getAllCustomLists()
-    ]);
+    const [postsResult, listsResult] = await Promise.all([getMoviePosts(), getAllCustomLists()]);
 
     if (postsResult.success) {
       setPosts(postsResult.data);
     } else {
-      console.error(postsResult.error);
+      setMessage({ type: 'error', text: postsResult.error });
     }
 
     if (listsResult.success) {
-      setCustomLists({ 
-        trending: listsResult.trending, 
-        popular: listsResult.popular 
-      });
+      setCustomLists({ trending: listsResult.trending, popular: listsResult.popular });
     }
 
     setLoading(false);
@@ -67,26 +75,29 @@ export default function MovieEditor() {
       video_key: post.video_key || '',
       release_date: post.release_date || '',
       rating: post.rating || '',
-      box_office_data: post.box_office_data || [],
-      published: post.published !== false // Default to true if undefined
+      box_office_data: sortBoxOfficeRows(post.box_office_data || []),
+      published: post.published !== false,
     });
     setMessage(null);
   }
 
   function addBoxOfficeRow() {
-    if (!boxDay || !boxAmount) return;
-    setFormData(prev => ({
+    if (!boxDay.trim() || !boxAmount.trim()) return;
+    setFormData((prev) => ({
       ...prev,
-      box_office_data: [...prev.box_office_data, { day: boxDay, amount: boxAmount }]
+      box_office_data: sortBoxOfficeRows([
+        ...prev.box_office_data,
+        { day: boxDay.trim(), amount: boxAmount.trim() },
+      ]),
     }));
     setBoxDay('');
     setBoxAmount('');
   }
 
   function removeBoxOfficeRow(index) {
-    setFormData(prev => ({
+    setFormData((prev) => ({
       ...prev,
-      box_office_data: prev.box_office_data.filter((_, i) => i !== index)
+      box_office_data: prev.box_office_data.filter((_, i) => i !== index),
     }));
   }
 
@@ -94,6 +105,7 @@ export default function MovieEditor() {
     setSaving(true);
     setMessage(null);
 
+    const rows = sortBoxOfficeRows(formData.box_office_data);
     const data = new FormData();
     data.append('id', formData.id);
     data.append('title', formData.title);
@@ -102,224 +114,281 @@ export default function MovieEditor() {
     data.append('video_key', formData.video_key);
     data.append('release_date', formData.release_date);
     data.append('rating', formData.rating);
-    data.append('box_office_data', JSON.stringify(formData.box_office_data));
+    data.append('box_office_data', JSON.stringify(rows));
     data.append('published', formData.published);
 
     const result = await updateMoviePost(null, data);
-    
     setSaving(false);
+
     if (result.type === 'success') {
+      const saved = { ...formData, box_office_data: rows };
+      setSelectedPost((current) => ({ ...current, ...saved }));
+      setFormData(saved);
+      // Update in place so the list keeps its order and scroll position.
+      setPosts((current) => current.map((post) => (post.id === saved.id ? { ...post, ...saved } : post)));
       setMessage({ type: 'success', text: result.message });
-      loadPosts(); // Refresh list
     } else {
       setMessage({ type: 'error', text: result.message });
     }
   }
 
   async function handleDelete() {
-    if (!confirm('Are you sure you want to delete this movie post? This cannot be undone.')) return;
-    
+    if (!confirm('Delete this movie page? This cannot be undone.')) return;
+
     setDeleting(true);
     const result = await deleteMoviePost(formData.id);
     setDeleting(false);
-    
+
     if (result.success) {
-      setSelectedPost(null); // Return to list
-      loadPosts(); // Refresh list
+      setPosts((current) => current.filter((post) => post.id !== formData.id));
+      setSelectedPost(null);
+      setMessage(null);
     } else {
       setMessage({ type: 'error', text: result.message });
     }
   }
 
-  async function handleDeleteFromList(e, postId) {
-    e.stopPropagation();
-    if (!confirm('Are you sure you want to delete this movie post?')) return;
-    
-    setLoading(true); // Show loading state on list
+  async function handleDeleteFromList(event, postId) {
+    event.stopPropagation();
+    if (!confirm('Delete this movie page? This cannot be undone.')) return;
+
     const result = await deleteMoviePost(postId);
-    
     if (result.success) {
-      loadPosts();
+      setPosts((current) => current.filter((post) => post.id !== postId));
     } else {
-      alert(result.message);
-      setLoading(false);
+      setMessage({ type: 'error', text: result.message });
     }
   }
 
   if (selectedPost) {
     return (
-      <div className="bg-slate-800 p-6 rounded-lg border border-slate-700">
-        <div className="flex justify-between items-center mb-6">
-          <button 
-            onClick={() => setSelectedPost(null)}
-            className="text-sm text-gray-400 hover:text-white"
+      <div className="text-ivory">
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-4 border-b border-white/10 pb-5">
+          <button
+            type="button"
+            onClick={() => {
+              setSelectedPost(null);
+              setMessage(null);
+            }}
+            className="inline-flex items-center gap-2 text-sm text-muted transition-colors hover:text-ivory"
           >
-            ← Back to List
+            <ArrowLeft size={15} aria-hidden="true" />
+            Back to pages
           </button>
-          <div className="flex gap-2">
-            <button 
+
+          <div className="flex flex-wrap items-center gap-3">
+            <a
+              href={`/movie/${selectedPost.tmdb_id}`}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-2 border border-white/15 px-3 py-2 text-xs font-semibold text-ivory transition-colors hover:border-white/35"
+            >
+              View live page
+              <ExternalLink size={13} aria-hidden="true" />
+            </a>
+            <button
+              type="button"
               onClick={handleDelete}
               disabled={deleting}
-              className="text-sm bg-red-600 px-3 py-1 rounded hover:bg-red-500 text-white disabled:opacity-50"
+              className="inline-flex items-center gap-2 border border-red-400/30 px-3 py-2 text-xs font-semibold text-red-300 transition-colors hover:border-red-400/60 hover:bg-red-950/20 disabled:opacity-50"
             >
-              {deleting ? 'Deleting...' : 'Delete Page'}
+              <Trash2 size={13} aria-hidden="true" />
+              {deleting ? 'Deleting…' : 'Delete page'}
             </button>
-            <a 
-              href={`/movie/${selectedPost.tmdb_id}`} 
-              target="_blank"
-              className="text-sm bg-blue-600 px-3 py-1 rounded hover:bg-blue-500"
-            >
-              View Live Page ↗
-            </a>
           </div>
         </div>
-        
-        <h2 className="text-2xl font-bold text-white mb-6">Edit Movie Page: {formData.title}</h2>
-        
+
+        <h2 className="mb-1 text-2xl leading-tight text-ivory md:text-3xl">Edit movie page</h2>
+        <p className="mb-6 text-sm text-muted">{formData.title}</p>
+
         {message && (
-          <div className={`p-4 mb-4 rounded ${message.type === 'success' ? 'bg-green-900/50 text-green-200' : 'bg-red-900/50 text-red-200'}`}>
+          <p
+            role="status"
+            className={`mb-6 border px-4 py-3 text-sm font-medium ${
+              message.type === 'success'
+                ? 'border-emerald-400/25 bg-emerald-950/20 text-emerald-200'
+                : 'border-red-400/25 bg-red-950/20 text-red-200'
+            }`}
+          >
             {message.text}
-          </div>
+          </p>
         )}
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          <div className="space-y-4">
+        <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+          <div className="space-y-5">
             <div>
-              <label className="block text-gray-400 text-sm mb-1">Title</label>
-              <input 
+              <label htmlFor="movie-title" className={LABEL}>
+                Title
+              </label>
+              <input
+                id="movie-title"
                 value={formData.title}
-                onChange={e => setFormData({...formData, title: e.target.value})}
-                className="w-full p-2 rounded bg-slate-900 border border-slate-700 text-white"
+                onChange={(event) => setFormData({ ...formData, title: event.target.value })}
+                className={INPUT}
               />
             </div>
-            
+
             <div>
-              <label className="block text-gray-400 text-sm mb-1">Overview / Content</label>
-              <textarea 
+              <label htmlFor="movie-overview" className={LABEL}>
+                Overview
+              </label>
+              <textarea
+                id="movie-overview"
                 value={formData.content}
-                onChange={e => setFormData({...formData, content: e.target.value})}
-                rows={6}
-                className="w-full p-2 rounded bg-slate-900 border border-slate-700 text-white"
+                onChange={(event) => setFormData({ ...formData, content: event.target.value })}
+                rows={7}
+                className="w-full border border-white/15 bg-white/[0.04] p-3 text-sm leading-relaxed text-ivory outline-none transition-colors focus:border-gold/70"
               />
+              <p className={HINT}>Shown on the film page and in news cards.</p>
             </div>
 
             <div>
-              <label className="block text-gray-400 text-sm mb-1">Image URL</label>
-              <input 
+              <label htmlFor="movie-image" className={LABEL}>
+                Poster image URL
+              </label>
+              <input
+                id="movie-image"
                 value={formData.image_url}
-                onChange={e => setFormData({...formData, image_url: e.target.value})}
-                placeholder="https://..."
-                className="w-full p-2 rounded bg-slate-900 border border-slate-700 text-white"
+                onChange={(event) => setFormData({ ...formData, image_url: event.target.value })}
+                placeholder="https://image.tmdb.org/t/p/original/…"
+                className={INPUT}
               />
+              <p className={HINT}>Use a full https link, or a TMDB path starting with a slash.</p>
             </div>
 
             <div>
-              <label className="block text-gray-400 text-sm mb-1">Video Key (YouTube)</label>
-              <input 
+              <label htmlFor="movie-video" className={LABEL}>
+                YouTube trailer key
+              </label>
+              <input
+                id="movie-video"
                 value={formData.video_key}
-                onChange={e => setFormData({...formData, video_key: e.target.value})}
-                className="w-full p-2 rounded bg-slate-900 border border-slate-700 text-white"
+                onChange={(event) => setFormData({ ...formData, video_key: event.target.value })}
+                placeholder="dQw4w9WgXcQ"
+                className={`${INPUT} font-mono`}
               />
+              <p className={HINT}>The ID only — the part after v= in the YouTube link.</p>
             </div>
 
             <div className="grid grid-cols-2 gap-4">
-               <div>
-                <label className="block text-gray-400 text-sm mb-1">Release Date</label>
-                <input 
+              <div>
+                <label htmlFor="movie-release" className={LABEL}>
+                  Release date
+                </label>
+                <input
+                  id="movie-release"
                   type="date"
                   value={formData.release_date}
-                  onChange={e => setFormData({...formData, release_date: e.target.value})}
-                  className="w-full p-2 rounded bg-slate-900 border border-slate-700 text-white"
+                  onChange={(event) => setFormData({ ...formData, release_date: event.target.value })}
+                  className={INPUT}
                 />
               </div>
               <div>
-                <label className="block text-gray-400 text-sm mb-1">Rating</label>
-                <input 
-                  type="number" step="0.1"
+                <label htmlFor="movie-rating" className={LABEL}>
+                  Rating
+                </label>
+                <input
+                  id="movie-rating"
+                  type="number"
+                  step="0.1"
+                  min="0"
+                  max="10"
                   value={formData.rating}
-                  onChange={e => setFormData({...formData, rating: e.target.value})}
-                  className="w-full p-2 rounded bg-slate-900 border border-slate-700 text-white"
+                  onChange={(event) => setFormData({ ...formData, rating: event.target.value })}
+                  className={INPUT}
                 />
               </div>
             </div>
           </div>
 
           <div className="space-y-6">
-            {/* Box Office Section */}
-            <div className="bg-slate-900 p-4 rounded border border-slate-700">
-              <h3 className="font-bold text-yellow-500 mb-4">Box Office Collection</h3>
-              
-              <div className="flex gap-2 mb-4">
-                <input 
-                  placeholder="Day (e.g. Day 1)"
+            <section className="border border-white/10 p-4">
+              <div className="mb-4 flex items-baseline justify-between gap-3">
+                <h3 className="text-base text-ivory">Box office collection</h3>
+                <span className="text-[11px] uppercase tracking-[0.14em] text-white/55">
+                  Ordered by day
+                </span>
+              </div>
+
+              <div className="mb-4 flex gap-2">
+                <input
                   value={boxDay}
-                  onChange={(e) => setBoxDay(e.target.value)}
-                  className="flex-1 p-2 rounded bg-slate-800 border border-slate-600 text-white text-sm"
+                  onChange={(event) => setBoxDay(event.target.value)}
+                  placeholder="Day 1"
+                  aria-label="Day"
+                  className={INPUT}
                 />
-                <input 
-                  placeholder="Amount (e.g. 15 Cr)"
+                <input
                   value={boxAmount}
-                  onChange={(e) => setBoxAmount(e.target.value)}
-                  className="flex-1 p-2 rounded bg-slate-800 border border-slate-600 text-white text-sm"
+                  onChange={(event) => setBoxAmount(event.target.value)}
+                  placeholder="12.5 Cr"
+                  aria-label="Amount"
+                  className={INPUT}
                 />
-                <button 
+                <button
+                  type="button"
                   onClick={addBoxOfficeRow}
-                  className="bg-green-600 px-4 rounded hover:bg-green-500 text-white font-bold"
+                  disabled={!boxDay.trim() || !boxAmount.trim()}
+                  aria-label="Add daily figure"
+                  className="grid h-10 w-10 shrink-0 place-items-center bg-gold text-ink transition-colors hover:bg-amber-300 disabled:opacity-40"
                 >
-                  +
+                  <Plus size={16} aria-hidden="true" />
                 </button>
               </div>
 
-              <div className="space-y-2 max-h-60 overflow-y-auto">
-                {formData.box_office_data.map((row, idx) => (
-                  <div key={idx} className="flex justify-between items-center bg-slate-800 p-2 rounded text-sm">
-                    <span className="text-gray-300">{row.day}</span>
-                    <span className="text-green-400 font-bold">{row.amount}</span>
-                    <button 
-                      onClick={() => removeBoxOfficeRow(idx)}
-                      className="text-red-400 hover:text-red-300"
+              <div className="max-h-64 overflow-y-auto border-t border-white/10">
+                {formData.box_office_data.length > 0 ? (
+                  formData.box_office_data.map((row, index) => (
+                    <div
+                      key={`${row.day}-${index}`}
+                      className="flex items-center justify-between gap-3 border-b border-white/10 py-2.5 text-sm"
                     >
-                      ×
-                    </button>
-                  </div>
-                ))}
-                {formData.box_office_data.length === 0 && (
-                  <p className="text-gray-500 text-sm text-center italic">No data added yet</p>
+                      <span className="text-white/45">{row.day}</span>
+                      <span className="numeric flex-1 text-right font-semibold text-ivory">
+                        {row.amount}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => removeBoxOfficeRow(index)}
+                        aria-label={`Remove ${row.day}`}
+                        className="text-white/30 transition-colors hover:text-red-300"
+                      >
+                        <X size={14} aria-hidden="true" />
+                      </button>
+                    </div>
+                  ))
+                ) : (
+                  <p className="py-6 text-center text-xs text-muted">No daily figures yet.</p>
                 )}
               </div>
-            </div>
 
-            {/* Preview Image */}
+              <p className={HINT}>Rows are sorted by day number automatically when saved.</p>
+            </section>
+
             {formData.image_url && (
-              <div className="relative w-full h-48 rounded overflow-hidden">
-                <Image 
-                  src={formData.image_url} 
-                  alt="Preview" 
-                  fill 
-                  className="object-cover" 
-                />
+              <div className="relative aspect-[16/9] w-full overflow-hidden border border-white/10 bg-raised">
+                <Image src={formData.image_url} alt="Poster preview" fill sizes="(max-width: 1024px) 100vw, 480px" className="object-cover" />
               </div>
             )}
-            
-            <div className="flex items-center gap-2 bg-slate-900 p-3 rounded border border-slate-700">
+
+            <label className="flex cursor-pointer items-center gap-3 border border-white/10 p-3 text-sm text-ivory/85">
               <input
                 type="checkbox"
-                id="published"
                 checked={formData.published}
-                onChange={(e) => setFormData({...formData, published: e.target.checked})}
-                className="w-5 h-5 rounded border-slate-600 bg-slate-800 text-blue-600 focus:ring-blue-500 focus:ring-offset-slate-900"
+                onChange={(event) => setFormData({ ...formData, published: event.target.checked })}
+                className="h-4 w-4 accent-gold"
               />
-              <label htmlFor="published" className="text-sm font-medium text-gray-300 cursor-pointer select-none">
-                Publish to Latest News
-              </label>
-            </div>
+              Publish to Latest News
+            </label>
 
-            <button 
+            <button
+              type="button"
               onClick={handleUpdate}
               disabled={saving}
-              className="w-full bg-blue-600 py-3 rounded font-bold hover:bg-blue-500 disabled:opacity-50 text-white"
+              className="flex w-full items-center justify-center gap-2 bg-gold py-3 text-sm font-bold text-ink transition-colors hover:bg-amber-300 disabled:opacity-50"
             >
-              {saving ? 'Updating Page...' : 'Update Movie Page'}
+              {saving && <Loader2 size={15} aria-hidden="true" className="animate-spin" />}
+              {saving ? 'Saving changes…' : 'Save changes'}
             </button>
           </div>
         </div>
@@ -327,7 +396,7 @@ export default function MovieEditor() {
     );
   }
 
-  const filteredPosts = posts.filter(post => {
+  const filteredPosts = posts.filter((post) => {
     const tmdbId = post.tmdb_id?.toString();
     const isTrending = customLists.trending.includes(tmdbId);
     const isPopular = customLists.popular.includes(tmdbId);
@@ -340,85 +409,155 @@ export default function MovieEditor() {
   });
 
   return (
-    <div className="text-white">
-      <h2 className="text-xl font-bold mb-6 flex justify-between items-center">
-        <span>Edit Existing Movie Pages</span>
-        <div className="flex gap-3">
-          <select 
+    <div className="text-ivory">
+      <div className="mb-6 flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+        <div>
+          <h2 className="text-2xl text-ivory md:text-3xl">Movie pages</h2>
+          <p className="mt-1 text-sm text-muted">Pick a page to edit its copy, artwork, and box office.</p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-3">
+          <label htmlFor="page-filter" className="sr-only">
+            Filter pages
+          </label>
+          <select
+            id="page-filter"
             value={filter}
-            onChange={(e) => setFilter(e.target.value)}
-            className="bg-slate-700 text-white text-sm rounded px-3 py-1 border border-slate-600 focus:outline-none focus:border-blue-500"
+            onChange={(event) => setFilter(event.target.value)}
+            className="h-10 border border-white/15 bg-white/[0.04] px-3 text-sm text-ivory outline-none focus:border-gold/70"
           >
-            <option value="all">All Pages</option>
-            <option value="published">Published (News)</option>
-            <option value="trending">Trending (Custom)</option>
-            <option value="popular">Popular (Custom)</option>
-            <option value="draft">Other Drafts</option>
+            {FILTERS.map((option) => (
+              <option key={option.id} value={option.id} className="bg-ink">
+                {option.label}
+              </option>
+            ))}
           </select>
-          <button 
-            onClick={loadPosts} 
-            className="text-sm bg-slate-700 px-3 py-1 rounded hover:bg-slate-600"
+          <button
+            type="button"
+            onClick={loadPosts}
+            className="inline-flex h-10 items-center gap-2 border border-white/15 px-4 text-sm font-semibold text-ivory transition-colors hover:border-white/35"
           >
+            {loading ? <Loader2 size={14} aria-hidden="true" className="animate-spin" /> : null}
             Refresh
           </button>
         </div>
-      </h2>
-      
+      </div>
+
+      <details className="mb-6 border border-white/10 bg-white/[0.02]">
+        <summary className="cursor-pointer list-none px-4 py-3 text-sm font-semibold text-ivory [&::-webkit-details-marker]:hidden">
+          How to edit a page
+        </summary>
+        <ol className="list-inside list-decimal space-y-2 border-t border-white/10 px-4 py-4 text-sm leading-relaxed text-muted">
+          <li>Open a page from the list below, change any field, then choose Save changes.</li>
+          <li>Add box-office entries as a day and an amount. They are sorted by day number for you.</li>
+          <li>Use the poster URL for artwork and the YouTube key (not the full link) for the trailer.</li>
+          <li>Untick Publish to Latest News to keep a page out of the news feed.</li>
+        </ol>
+      </details>
+
+      {message && (
+        <p role="status" className="mb-6 border border-red-400/25 bg-red-950/20 px-4 py-3 text-sm text-red-200">
+          {message.text}
+        </p>
+      )}
+
       {loading ? (
-        <div className="text-center py-12 text-gray-500">Loading movies...</div>
-      ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {filteredPosts.length > 0 ? filteredPosts.map(post => (
-            <div 
-              key={post.id} 
-              className="bg-slate-800 p-4 rounded-lg border border-slate-700 flex gap-4 cursor-pointer hover:bg-slate-700 transition relative group"
-              onClick={() => handleSelectPost(post)}
-            >
-              <button
-                onClick={(e) => handleDeleteFromList(e, post.id)}
-                className="absolute top-2 right-2 bg-red-600 text-white w-6 h-6 rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity z-10 hover:bg-red-500"
-                title="Delete Post"
+        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+          {Array.from({ length: 6 }, (_, index) => (
+            <div key={index} className="flex animate-pulse gap-4 border border-white/10 p-3" aria-hidden="true">
+              <div className="h-24 w-16 bg-white/[0.05]" />
+              <div className="flex-1 space-y-2 py-1">
+                <div className="h-4 w-3/4 bg-white/[0.06]" />
+                <div className="h-3 w-1/2 bg-white/[0.04]" />
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : filteredPosts.length > 0 ? (
+        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+          {filteredPosts.map((post) => {
+            const tmdbId = post.tmdb_id?.toString();
+            const isTrending = customLists.trending.includes(tmdbId);
+            const isPopular = customLists.popular.includes(tmdbId);
+
+            return (
+              <div
+                key={post.id}
+                className="group relative flex gap-4 border border-white/10 bg-white/[0.02] p-3 transition-colors hover:border-gold/40"
               >
-                ×
-              </button>
-              <div className="relative w-20 h-28 flex-shrink-0 bg-slate-900 rounded overflow-hidden">
-                {post.image_url ? (
-                  <Image 
-                    src={post.image_url}
-                    alt={post.title}
-                    fill
-                    className="object-cover"
-                  />
-                ) : (
-                  <div className="w-full h-full flex items-center justify-center text-xs text-gray-500">No Image</div>
-                )}
+                <button
+                  type="button"
+                  onClick={() => handleSelectPost(post)}
+                  className="flex flex-1 gap-4 text-left outline-offset-2 focus-visible:outline"
+                >
+                  <div className="relative h-24 w-16 shrink-0 overflow-hidden border border-white/10 bg-raised">
+                    {post.image_url ? (
+                      <Image
+                        src={post.image_url}
+                        alt=""
+                        fill
+                        sizes="64px"
+                        className="object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+                      />
+                    ) : (
+                      <div className="grid h-full place-items-center p-1 text-center text-[10px] text-muted">
+                        No image
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="min-w-0 flex-1">
+                    <h3 className="truncate text-base text-ivory transition-colors group-hover:text-gold">
+                      {post.title}
+                    </h3>
+                    <p className="numeric mt-1 text-xs text-white/35">
+                      {post.release_date || 'No release date'}
+                    </p>
+                    <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                      <span
+                        className={`border px-1.5 py-0.5 text-[10px] uppercase tracking-[0.1em] ${
+                          post.published
+                            ? 'border-emerald-400/25 text-emerald-300'
+                            : 'border-white/15 text-muted'
+                        }`}
+                      >
+                        {post.published ? 'Published' : 'Draft'}
+                      </span>
+                      {isTrending && (
+                        <span className="border border-gold/30 px-1.5 py-0.5 text-[10px] uppercase tracking-[0.1em] text-gold">
+                          Trending
+                        </span>
+                      )}
+                      {isPopular && (
+                        <span className="border border-white/15 px-1.5 py-0.5 text-[10px] uppercase tracking-[0.1em] text-white/50">
+                          Popular
+                        </span>
+                      )}
+                      <span className="numeric text-[10px] text-white/35">★ {post.rating || '—'}</span>
+                    </div>
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={(event) => handleDeleteFromList(event, post.id)}
+                  aria-label={`Delete ${post.title}`}
+                  className="absolute right-2 top-2 grid h-7 w-7 place-items-center text-white/25 opacity-0 transition-opacity hover:text-red-300 focus-visible:opacity-100 group-hover:opacity-100"
+                >
+                  <Trash2 size={13} aria-hidden="true" />
+                </button>
               </div>
-              <div className="flex-1 min-w-0">
-                <h3 className="font-bold text-white mb-1 truncate">{post.title}</h3>
-                <p className="text-xs text-gray-400 mb-2">
-                  Released: {post.release_date || 'N/A'}
-                </p>
-                <div className="flex gap-2 flex-wrap">
-                  <span className={`text-xs px-2 py-1 rounded ${post.published ? 'bg-green-900 text-green-300' : 'bg-gray-700 text-gray-300'}`}>
-                    {post.published ? 'Published' : 'Draft'}
-                  </span>
-                  {customLists.trending.includes(post.tmdb_id?.toString()) && (
-                    <span className="text-xs px-2 py-1 rounded bg-purple-900 text-purple-300">Trending</span>
-                  )}
-                  {customLists.popular.includes(post.tmdb_id?.toString()) && (
-                    <span className="text-xs px-2 py-1 rounded bg-blue-900 text-blue-300">Popular</span>
-                  )}
-                  <span className="text-xs bg-slate-900 px-2 py-1 rounded text-yellow-500">
-                    ★ {post.rating || '-'}
-                  </span>
-                </div>
-              </div>
-            </div>
-          )) : (
-            <div className="col-span-full text-center text-gray-400 py-12 bg-slate-800 rounded">
-                {filter === 'all' ? 'No movie pages found. Import some movies first!' : `No ${filter} pages found.`}
-            </div>
-          )}
+            );
+          })}
+        </div>
+      ) : (
+        <div className="border border-white/10 px-6 py-14 text-center">
+          <p className="text-lg text-ivory">
+            {filter === 'all' ? 'No movie pages yet.' : `No ${filter} pages found.`}
+          </p>
+          <p className="mt-2 text-sm text-muted">
+            {filter === 'all' ? 'Import films from the Import films tab to create one.' : 'Try another filter.'}
+          </p>
         </div>
       )}
     </div>

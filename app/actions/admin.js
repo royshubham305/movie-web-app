@@ -2,7 +2,6 @@
 
 import { createClient } from '@/utils/supabase/server'
 import { cookies } from 'next/headers'
-import { getMovieDetails } from '@/lib/tmdb'
 
 // Admin Check Helper
 async function checkAdmin() {
@@ -20,70 +19,6 @@ async function checkAdmin() {
 
   if (profile?.role !== 'admin') throw new Error('Unauthorized')
   return supabase
-}
-
-export async function addMovieMetadata(prevState, formData) {
-  const tmdb_id = formData.get('tmdb_id')
-  
-  try {
-    const supabase = await checkAdmin()
-    
-    // Check if exists
-    const { data: existing } = await supabase
-      .from('movies_metadata')
-      .select('tmdb_id')
-      .eq('tmdb_id', tmdb_id)
-      .single()
-
-    if (existing) {
-      return { message: 'Movie already exists in database', type: 'error' }
-    }
-
-    const { error } = await supabase
-      .from('movies_metadata')
-      .insert({ tmdb_id, box_office_collection: '0' })
-    
-    if (error) throw error
-    return { message: 'Movie initialized in Supabase', type: 'success' }
-  } catch (e) {
-    return { message: e.message, type: 'error' }
-  }
-}
-
-export async function updateBoxOffice(prevState, formData) {
-  const tmdb_id = formData.get('tmdb_id')
-  const collection = formData.get('collection')
-
-  try {
-    const supabase = await checkAdmin()
-    
-    const { error } = await supabase
-      .from('movies_metadata')
-      .upsert({ tmdb_id, box_office_collection: collection, updated_at: new Date().toISOString() })
-    
-    if (error) throw error
-    return { message: 'Box office updated successfully', type: 'success' }
-  } catch (e) {
-    return { message: e.message, type: 'error' }
-  }
-}
-
-export async function toggleFeatured(prevState, formData) {
-  const tmdb_id = formData.get('tmdb_id')
-  const is_featured = formData.get('is_featured') === 'true'
-
-  try {
-    const supabase = await checkAdmin()
-    
-    const { error } = await supabase
-      .from('movies_metadata')
-      .upsert({ tmdb_id, is_featured, updated_at: new Date().toISOString() })
-    
-    if (error) throw error
-    return { message: `Movie ${is_featured ? 'featured' : 'unfeatured'} successfully`, type: 'success' }
-  } catch (e) {
-    return { message: e.message, type: 'error' }
-  }
 }
 
 export async function publishPost(prevState, formData) {
@@ -152,7 +87,7 @@ export async function removeCustomTrending(tmdb_id, category) {
   }
 }
 
-export async function getCustomTrendingIDs(category) {
+async function getCustomTrendingIDs(category) {
   try {
     const cookieStore = cookies()
     const supabase = createClient(cookieStore)

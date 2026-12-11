@@ -1,21 +1,21 @@
 import Image from 'next/image';
+import Link from 'next/link';
+import { ArrowLeft, ArrowUpRight, Star } from 'lucide-react';
 import { getMovieDetails, IMAGE_BASE_URL, BACKDROP_BASE_URL } from '@/lib/tmdb';
+import { sortBoxOfficeRows } from '@/lib/boxoffice';
 import { createClient } from '@/utils/supabase/server';
 import { cookies } from 'next/headers';
-import Link from 'next/link';
 
 async function getSupabaseData(id) {
   const cookieStore = cookies();
   const supabase = createClient(cookieStore);
-  
-  // Fetch metadata
+
   const { data: metadata } = await supabase
     .from('movies_metadata')
     .select('*')
     .eq('tmdb_id', id)
     .single();
 
-  // Fetch linked news post
   const { data: newsPost } = await supabase
     .from('news')
     .select('*')
@@ -23,36 +23,48 @@ async function getSupabaseData(id) {
     .order('created_at', { ascending: false })
     .limit(1)
     .single();
-  
+
   return { metadata, newsPost };
+}
+
+export async function generateMetadata({ params }) {
+  try {
+    const movie = await getMovieDetails(params.id);
+    if (movie?.title) {
+      return {
+        title: movie.title,
+        description: movie.overview?.slice(0, 150),
+      };
+    }
+  } catch (error) {
+    // Fall back to the default title if TMDB is unavailable.
+  }
+  return { title: 'Film details' };
 }
 
 export default async function MovieDetail({ params }) {
   const { id } = params;
-  
-  // 1. Try fetching from local database (News/Custom Post) first
   const { metadata: extraData, newsPost } = await getSupabaseData(id);
 
   let movie = null;
 
   if (newsPost) {
-    // If local post exists, construct movie object from it
     movie = {
       id: newsPost.tmdb_id || id,
       title: newsPost.title,
       overview: newsPost.content,
-      poster_path: newsPost.image_url, // Might be absolute URL
-      backdrop_path: null, // Custom posts might not have separate backdrop
+      poster_path: newsPost.image_url,
+      backdrop_path: null,
       release_date: newsPost.release_date,
       vote_average: parseFloat(newsPost.rating || '0'),
-      runtime: 0, // Not stored in news table
+      runtime: 0,
       genres: [],
-      videos: newsPost.video_key ? { results: [{ site: 'YouTube', type: 'Trailer', key: newsPost.video_key }] } : { results: [] }
+      videos: newsPost.video_key
+        ? { results: [{ site: 'YouTube', type: 'Trailer', key: newsPost.video_key }] }
+        : { results: [] },
     };
-  } 
+  }
 
-  // 2. If no local post, OR if we want to try filling in missing details, fetch from TMDB
-  // Note: If newsPost exists, we might still want TMDB for backdrop/genres/runtime if it's a real TMDB ID
   if (!movie || (newsPost && newsPost.tmdb_id)) {
     try {
       const tmdbMovie = await getMovieDetails(id);
@@ -60,11 +72,10 @@ export default async function MovieDetail({ params }) {
         if (!movie) {
           movie = tmdbMovie;
         } else {
-          // Merge TMDB data into local movie object (fill missing fields)
           movie.backdrop_path = tmdbMovie.backdrop_path || movie.backdrop_path;
           movie.runtime = tmdbMovie.runtime || movie.runtime;
           movie.genres = tmdbMovie.genres || movie.genres;
-          // Prefer local title/overview/video/rating if they exist in newsPost
+          movie.production_companies = tmdbMovie.production_companies || [];
         }
       }
     } catch (err) {
@@ -73,174 +84,259 @@ export default async function MovieDetail({ params }) {
   }
 
   if (!movie) {
-    return <div className="text-center py-20 text-red-500">Movie not found</div>;
+    return (
+      <div className="flex flex-col items-start gap-4 border border-white/10 px-6 py-20">
+        <p className="text-2xl text-ivory">We could not find this title.</p>
+        <Link href="/" className="link-gold">
+          Back to the catalogue
+          <ArrowUpRight size={15} aria-hidden="true" />
+        </Link>
+      </div>
+    );
   }
 
   const trailer = movie.videos?.results?.find(
-    (vid) => vid.site === 'YouTube' && vid.type === 'Trailer'
+    (video) => video.site === 'YouTube' && video.type === 'Trailer'
   ) || movie.videos?.results?.[0];
 
+  const posterSrc = movie.poster_path
+    ? movie.poster_path.startsWith('http')
+      ? movie.poster_path
+      : `${IMAGE_BASE_URL}${movie.poster_path}`
+    : null;
+
+  const backdropSrc = movie.backdrop_path
+    ? movie.backdrop_path.startsWith('http')
+      ? movie.backdrop_path
+      : `${BACKDROP_BASE_URL}${movie.backdrop_path}`
+    : null;
+
+  const heroImage = backdropSrc || posterSrc;
+  const rating = Number(movie.vote_average);
+  const year = movie.release_date?.slice(0, 4);
+  const releaseLabel = movie.release_date
+    ? new Date(movie.release_date).toLocaleDateString('en-GB', {
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric',
+      })
+    : null;
+  const runtimeLabel = movie.runtime > 0
+    ? `${Math.floor(movie.runtime / 60)}h ${movie.runtime % 60}m`
+    : null;
+  const boxOfficeRows = sortBoxOfficeRows(
+    Array.isArray(newsPost?.box_office_data) ? newsPost.box_office_data : []
+  );
+
   return (
-    <div className="text-white">
-      {/* Backdrop Section */}
-      <div className="relative h-[60vh] w-full">
-        {movie.backdrop_path ? (
-          <Image
-            src={`${BACKDROP_BASE_URL}${movie.backdrop_path}`}
-            alt={movie.title}
-            fill
-            className="object-cover opacity-50"
-            priority
-          />
-        ) : movie.poster_path && movie.poster_path.startsWith('http') ? (
-           // Fallback to poster as backdrop if no backdrop available (for custom movies)
-           <div className="relative h-full w-full overflow-hidden">
-             <Image
-              src={movie.poster_path}
-              alt={movie.title}
+    <div className="space-y-14">
+      <Link
+        href="/"
+        className="inline-flex items-center gap-2 text-sm text-muted transition-colors hover:text-ivory"
+      >
+        <ArrowLeft size={15} aria-hidden="true" />
+        Back to the catalogue
+      </Link>
+
+      <section className="relative overflow-hidden border border-white/10 bg-raised">
+        {heroImage && (
+          <>
+            <Image
+              src={heroImage}
+              alt=""
               fill
-              className="object-cover opacity-30 blur-sm scale-110" // Blurring poster to make it look like backdrop
               priority
+              sizes="100vw"
+              className="object-cover opacity-30"
             />
-           </div>
-        ) : (
-          <div className="absolute inset-0 bg-slate-900" />
+            <div className="absolute inset-0 bg-gradient-to-t from-ink via-ink/85 to-ink/40" />
+          </>
         )}
-        
-        <div className="absolute inset-0 bg-gradient-to-t from-slate-900 via-transparent to-transparent" />
-        <div className="absolute bottom-0 left-0 p-4 md:p-8 container mx-auto">
-          <h1 className="text-3xl md:text-6xl font-bold mb-4">{movie.title}</h1>
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-base md:text-lg">
-            <span className="text-yellow-500 font-bold">★ {typeof movie.vote_average === 'number' ? movie.vote_average.toFixed(1) : movie.vote_average}</span>
-            <span>{movie.release_date}</span>
-            <span>{movie.runtime > 0 ? `${movie.runtime} min` : 'N/A'}</span>
+
+        <div className="relative grid gap-8 p-6 sm:p-8 md:grid-cols-[210px_minmax(0,1fr)] md:items-end md:p-10 lg:grid-cols-[240px_minmax(0,1fr)]">
+          <div className="relative mx-auto aspect-[2/3] w-40 overflow-hidden border border-white/10 bg-ink sm:w-48 md:mx-0 md:w-full">
+            {posterSrc ? (
+              <Image
+                src={posterSrc}
+                alt={`${movie.title} poster`}
+                fill
+                priority
+                sizes="240px"
+                className="object-cover"
+              />
+            ) : (
+              <div className="grid h-full place-items-center p-4 text-center font-display text-xl text-white/40">
+                {movie.title}
+              </div>
+            )}
           </div>
-          <div className="mt-4 flex flex-wrap gap-2">
-            {movie.genres?.map((g) => (
-              <span key={g.id} className="bg-blue-600 px-3 py-1 rounded-full text-sm">
-                {g.name}
-              </span>
-            ))}
+
+          <div>
+            <h1 className="text-4xl leading-[0.98] text-ivory md:text-6xl">{movie.title}</h1>
+
+            <div className="numeric mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-muted">
+              {Number.isFinite(rating) && rating > 0 && (
+                <span className="inline-flex items-center gap-1.5 font-semibold text-gold">
+                  <Star size={14} aria-hidden="true" className="fill-gold" />
+                  {rating.toFixed(1)}
+                </span>
+              )}
+              {year && <span>{year}</span>}
+              {runtimeLabel && <span>{runtimeLabel}</span>}
+              {releaseLabel && <span className="hidden sm:inline">{releaseLabel}</span>}
+            </div>
+
+            {movie.genres?.length > 0 && (
+              <div className="mt-5 flex flex-wrap gap-2">
+                {movie.genres.map((genre) => (
+                  <span key={genre.id} className="chip">{genre.name}</span>
+                ))}
+              </div>
+            )}
+
+            <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+              {trailer && (
+                <a
+                  href="#trailer"
+                  className="inline-flex items-center justify-center gap-2 bg-gold px-5 py-3 text-sm font-bold text-ink transition-colors hover:bg-amber-300"
+                >
+                  Watch the trailer
+                </a>
+              )}
+              {newsPost && (
+                <Link
+                  href={`/news/${newsPost.id}`}
+                  className="inline-flex items-center justify-center gap-2 border border-white/20 px-5 py-3 text-sm font-semibold text-ivory transition-colors hover:border-white/40"
+                >
+                  Read the full report
+                </Link>
+              )}
+            </div>
           </div>
         </div>
-      </div>
+      </section>
 
-      {/* Content Section */}
-      <div className="container mx-auto px-4 py-12 grid grid-cols-1 md:grid-cols-3 gap-12">
-        <div className="md:col-span-2 space-y-8">
-          <section>
-            <h2 className="text-2xl font-bold mb-4">Overview</h2>
-            <p className="text-gray-300 text-lg leading-relaxed">{movie.overview}</p>
+      <div className="grid gap-12 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+        <div className="space-y-12">
+          <section aria-labelledby="overview-heading">
+            <h2 id="overview-heading" className="mb-4 border-b border-white/10 pb-3 text-2xl text-ivory">
+              Overview
+            </h2>
+            <p className="max-w-[68ch] text-base leading-relaxed text-ivory/75">
+              {movie.overview || 'No synopsis is available for this title yet.'}
+            </p>
           </section>
 
-          {/* Box Office & Extra Data (Supabase) */}
-          <section className="bg-slate-800 p-6 rounded-lg border border-slate-700">
-            <h2 className="text-xl font-bold mb-4 text-yellow-400">Exclusive Insights</h2>
-            
-            {/* Display Detailed Box Office from News Post if available */}
-            {newsPost && newsPost.box_office_data && newsPost.box_office_data.length > 0 ? (
-              <div className="mb-6">
-                <div className="flex justify-between items-center mb-4">
-                  <h3 className="text-lg font-bold text-white">Box Office Collection</h3>
-                  <Link href={`/news/${newsPost.id}`} className="text-sm text-purple-400 hover:text-purple-300">
-                    View Full Report →
-                  </Link>
-                </div>
-                <div className="overflow-x-auto rounded-lg border border-slate-600">
-                  <table className="w-full text-left border-collapse">
+          {(boxOfficeRows.length > 0 || extraData?.box_office_collection || extraData?.ott_providers?.length) && (
+            <section aria-labelledby="insights-heading">
+              <h2 id="insights-heading" className="mb-4 border-b border-white/10 pb-3 text-2xl text-ivory">
+                Release notes
+              </h2>
+
+              {boxOfficeRows.length > 0 ? (
+                <div className="overflow-x-auto border border-white/10">
+                  <table className="w-full border-collapse text-left text-sm">
+                    <caption className="sr-only">Box office collection by day</caption>
                     <thead>
-                      <tr className="bg-slate-900 text-gray-300">
-                        <th className="p-3 border-b border-slate-700">Day</th>
-                        <th className="p-3 border-b border-slate-700">Collection</th>
+                      <tr className="text-[11px] uppercase tracking-[0.16em] text-white/40">
+                        <th scope="col" className="px-4 py-3 font-semibold">Day</th>
+                        <th scope="col" className="px-4 py-3 text-right font-semibold">Collection</th>
                       </tr>
                     </thead>
                     <tbody>
-                      {newsPost.box_office_data.map((row, index) => (
-                        <tr key={index} className="border-b border-slate-700 hover:bg-slate-700/50 bg-slate-800">
-                          <td className="p-3 text-white">{row.day}</td>
-                          <td className="p-3 text-green-400 font-bold">{row.amount}</td>
+                      {boxOfficeRows.map((row, index) => (
+                        <tr key={index} className="border-t border-white/10">
+                          <td className="px-4 py-3 text-ivory/80">{row.day}</td>
+                          <td className="numeric px-4 py-3 text-right font-semibold text-gold">{row.amount}</td>
                         </tr>
                       ))}
                     </tbody>
                   </table>
                 </div>
-              </div>
-            ) : (
-              /* Fallback to legacy metadata */
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <h3 className="text-sm text-gray-400 uppercase">Box Office Collection</h3>
-                  <p className="text-xl font-semibold">
-                    {extraData?.box_office_collection || 'Data not available yet'}
-                  </p>
-                </div>
-                <div>
-                  <h3 className="text-sm text-gray-400 uppercase">OTT Availability</h3>
-                  <div className="flex gap-2 mt-1">
-                    {extraData?.ott_providers ? (
-                      extraData.ott_providers.map((provider, idx) => (
-                        <span key={idx} className="bg-green-600 px-2 py-1 rounded text-sm">
-                          {provider.name}
-                        </span>
-                      ))
-                    ) : (
-                      <span className="text-gray-500">Not updated</span>
-                    )}
+              ) : (
+                <div className="grid gap-6 border border-white/10 p-5 sm:grid-cols-2">
+                  <div>
+                    <p className="text-[11px] uppercase tracking-[0.16em] text-white/40">Box office</p>
+                    <p className="mt-1 text-lg text-ivory">{extraData?.box_office_collection || 'Not reported yet'}</p>
+                  </div>
+                  <div>
+                    <p className="text-[11px] uppercase tracking-[0.16em] text-white/40">Where to watch</p>
+                    <p className="mt-1 text-lg text-ivory">
+                      {extraData?.ott_providers?.length ? 'See streaming options' : 'Not announced'}
+                    </p>
                   </div>
                 </div>
-              </div>
-            )}
-          </section>
+              )}
+            </section>
+          )}
 
-          {/* Trailer */}
           {trailer && (
-            <section>
-              <h2 className="text-2xl font-bold mb-4">Official Trailer</h2>
-              <div className="aspect-video">
+            <section id="trailer" aria-labelledby="trailer-heading" className="scroll-mt-24">
+              <h2 id="trailer-heading" className="mb-4 border-b border-white/10 pb-3 text-2xl text-ivory">
+                Official trailer
+              </h2>
+              <div className="aspect-video w-full border border-white/10 bg-black">
                 <iframe
-                  width="100%"
-                  height="100%"
                   src={`https://www.youtube.com/embed/${trailer.key}`}
-                  title="YouTube video player"
-                  frameBorder="0"
+                  title={`${movie.title} trailer`}
                   allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
                   allowFullScreen
-                  className="rounded-lg shadow-lg"
-                ></iframe>
+                  className="h-full w-full"
+                />
               </div>
             </section>
           )}
         </div>
 
-        {/* Sidebar */}
-        <div className="space-y-6">
-          <div className="relative aspect-[2/3] w-full rounded-lg overflow-hidden shadow-xl border border-slate-600">
-            {movie.poster_path?.startsWith('http') ? (
-              <img 
-                src={movie.poster_path}
-                alt={movie.title}
-                className="w-full h-full object-cover"
-              />
-            ) : (
-              <Image
-                src={movie.poster_path ? `${IMAGE_BASE_URL}${movie.poster_path}` : '/placeholder-movie.jpg'}
-                alt={movie.title}
-                width={400}
-                height={600}
-                className="rounded-lg shadow-xl w-full"
-              />
-            )}
-          </div>
-          
-          <div className="bg-slate-800 p-4 rounded-lg">
-            <h3 className="font-bold mb-2">Production Companies</h3>
-            <ul className="text-sm text-gray-400 space-y-1">
-              {movie.production_companies?.map(c => (
-                <li key={c.id}>{c.name}</li>
-              ))}
-            </ul>
-          </div>
-        </div>
+        <aside className="space-y-8">
+          {extraData?.ott_providers?.length > 0 && (
+            <section aria-labelledby="watch-heading">
+              <h2 id="watch-heading" className="mb-3 border-b border-white/10 pb-3 text-lg text-ivory">
+                Where to watch
+              </h2>
+              <div className="flex flex-wrap gap-2">
+                {extraData.ott_providers.map((provider, index) => (
+                  <span key={index} className="chip">{provider.name}</span>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {movie.production_companies?.length > 0 && (
+            <section aria-labelledby="studio-heading">
+              <h2 id="studio-heading" className="mb-3 border-b border-white/10 pb-3 text-lg text-ivory">
+                Production
+              </h2>
+              <ul className="space-y-2 text-sm text-muted">
+                {movie.production_companies.map((company) => (
+                  <li key={company.id}>{company.name}</li>
+                ))}
+              </ul>
+            </section>
+          )}
+
+          <section aria-labelledby="facts-heading">
+            <h2 id="facts-heading" className="mb-3 border-b border-white/10 pb-3 text-lg text-ivory">
+              Details
+            </h2>
+            <dl className="space-y-3 text-sm">
+              <div className="flex items-baseline justify-between gap-4">
+                <dt className="text-white/40">Released</dt>
+                <dd className="numeric text-right text-ivory/80">{releaseLabel || '—'}</dd>
+              </div>
+              <div className="flex items-baseline justify-between gap-4">
+                <dt className="text-white/40">Runtime</dt>
+                <dd className="numeric text-right text-ivory/80">{runtimeLabel || '—'}</dd>
+              </div>
+              <div className="flex items-baseline justify-between gap-4">
+                <dt className="text-white/40">Rating</dt>
+                <dd className="numeric text-right text-ivory/80">
+                  {Number.isFinite(rating) && rating > 0 ? `${rating.toFixed(1)} / 10` : '—'}
+                </dd>
+              </div>
+            </dl>
+          </section>
+        </aside>
       </div>
     </div>
   );

@@ -1,125 +1,171 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import SearchBar from './SearchBar';
+import { ChevronDown, Menu, X } from 'lucide-react';
+import { CATEGORIES as CATEGORY_LINKS } from '@/lib/categories';
+
+const CATEGORIES = CATEGORY_LINKS.map((category) => ({
+  href: `/category/${category.slug}`,
+  label: category.label,
+}));
+
+const LINKS = [
+  { href: '/', label: 'Home' },
+  { href: '/news', label: 'News' },
+  { href: '/box-office', label: 'Box office' },
+];
 
 export default function Navbar() {
+  const pathname = usePathname();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isCategoryOpen, setIsCategoryOpen] = useState(false);
+  const categoryButtonRef = useRef(null);
+
+  useEffect(() => {
+    setIsMenuOpen(false);
+    setIsCategoryOpen(false);
+  }, [pathname]);
+
+  useEffect(() => {
+    const onKeyDown = (event) => {
+      if (event.key !== 'Escape') return;
+      setIsMenuOpen(false);
+      setIsCategoryOpen(false);
+      categoryButtonRef.current?.blur();
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, []);
+
+  const isActive = (href) => (href === '/' ? pathname === '/' : pathname.startsWith(href));
+  const isCategoryActive = pathname.startsWith('/category');
 
   return (
-    <nav className="bg-slate-900 text-white shadow-md sticky top-0 z-50 border-b border-slate-800">
-      <div className="container mx-auto px-4 py-3 flex justify-between items-center">
-        {/* Logo */}
-        <Link href="/" className="text-2xl font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-yellow-400 to-yellow-600 hover:scale-105 active:scale-95 transition-transform inline-block cursor-pointer">
-          AB Reviews
+    <header className="sticky top-0 z-50 border-b border-white/10 bg-ink/90 backdrop-blur-md">
+      <div className="mx-auto flex h-16 max-w-[1440px] items-center justify-between gap-6 px-4 md:h-[72px] md:px-8">
+        <Link href="/" className="group flex items-center gap-2.5" aria-label="AB Reviews, home">
+          <span className="grid h-9 w-9 place-items-center border border-gold/50 font-display text-lg leading-none text-gold transition-colors group-hover:border-gold group-hover:bg-gold/10">
+            AB
+          </span>
+          <span className="font-display text-lg leading-none text-ivory sm:text-[1.4rem]">
+            Reviews
+          </span>
         </Link>
 
-        {/* Desktop Navigation */}
-        <div className="hidden md:flex items-center space-x-6">
-          <Link href="/" className="hover:text-yellow-400 font-medium transition-colors">Home</Link>
-          
-          {/* Categories Dropdown */}
-          <div className="relative group">
-            <button className="flex items-center space-x-1 hover:text-yellow-400 font-medium py-2 transition-colors">
-              <span>Categories</span>
-              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 9l-7 7-7-7" />
-              </svg>
+        <nav className="hidden items-center gap-7 md:flex" aria-label="Primary">
+          {LINKS.map((link) => (
+            <Link
+              key={link.href}
+              href={link.href}
+              aria-current={isActive(link.href) ? 'page' : undefined}
+              className={`text-sm font-semibold transition-colors hover:text-ivory ${
+                isActive(link.href) ? 'text-ivory' : 'text-muted'
+              }`}
+            >
+              {link.label}
+            </Link>
+          ))}
+
+          <div
+            className="relative"
+            onMouseEnter={() => setIsCategoryOpen(true)}
+            onMouseLeave={() => setIsCategoryOpen(false)}
+          >
+            <button
+              ref={categoryButtonRef}
+              type="button"
+              onClick={() => setIsCategoryOpen((open) => !open)}
+              aria-expanded={isCategoryOpen}
+              aria-controls="category-menu"
+              className={`flex items-center gap-1.5 py-2 text-sm font-semibold transition-colors hover:text-ivory ${
+                isCategoryActive ? 'text-ivory' : 'text-muted'
+              }`}
+            >
+              Categories
+              <ChevronDown
+                size={14}
+                aria-hidden="true"
+                className={`transition-transform duration-200 ${isCategoryOpen ? 'rotate-180' : ''}`}
+              />
             </button>
-            <div className="absolute top-full left-0 mt-0 w-48 bg-slate-800 rounded-lg shadow-xl border border-slate-700 opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-200 transform origin-top z-50 overflow-hidden">
-              <div className="py-2">
-                <Link href="/category/bollywood" className="block px-4 py-2 hover:bg-slate-700 hover:text-yellow-400 transition-colors">Bollywood</Link>
-                <Link href="/category/hollywood" className="block px-4 py-2 hover:bg-slate-700 hover:text-yellow-400 transition-colors">Hollywood</Link>
-                <Link href="/category/tollywood" className="block px-4 py-2 hover:bg-slate-700 hover:text-yellow-400 transition-colors">Tollywood</Link>
-                <Link href="/category/anime" className="block px-4 py-2 hover:bg-slate-700 hover:text-yellow-400 transition-colors">Anime</Link>
-                <Link href="/category/ott" className="block px-4 py-2 hover:bg-slate-700 hover:text-yellow-400 transition-colors">OTT / Web Series</Link>
-              </div>
+            <div
+              id="category-menu"
+              className={`absolute left-1/2 top-full w-56 -translate-x-1/2 border border-white/10 bg-raised p-2 shadow-2xl shadow-black/50 transition-opacity duration-150 ${
+                isCategoryOpen ? 'visible opacity-100' : 'invisible opacity-0'
+              }`}
+            >
+              {CATEGORIES.map((category) => (
+                <Link
+                  key={category.href}
+                  href={category.href}
+                  onClick={() => setIsCategoryOpen(false)}
+                  className="block px-3 py-2 text-sm text-muted transition-colors hover:bg-white/5 hover:text-ivory"
+                >
+                  {category.label}
+                </Link>
+              ))}
             </div>
           </div>
 
-          <Link href="/news" className="hover:text-yellow-400 font-medium transition-colors">News</Link>
-          <Link href="/box-office" className="hover:text-yellow-400 font-medium text-yellow-500 border-b-2 border-transparent hover:border-yellow-500 transition-all">Box Office</Link>
-          
-          <div className="w-64">
+          <div className="w-56 lg:w-64">
             <SearchBar />
           </div>
-        </div>
+        </nav>
 
-        {/* Mobile Menu Button */}
-        <button 
-          className="md:hidden text-slate-300 hover:text-white focus:outline-none"
-          onClick={() => setIsMenuOpen(!isMenuOpen)}
+        <button
+          type="button"
+          className="grid min-h-11 min-w-11 place-items-center text-ivory transition-colors hover:text-gold md:hidden"
+          onClick={() => setIsMenuOpen((open) => !open)}
+          aria-label={isMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+          aria-expanded={isMenuOpen}
+          aria-controls="mobile-menu"
         >
-          {isMenuOpen ? (
-            <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12" />
-            </svg>
-          ) : (
-            <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 6h16M4 12h16M4 18h16" />
-            </svg>
-          )}
+          {isMenuOpen ? <X size={22} /> : <Menu size={22} />}
         </button>
       </div>
 
-      {/* Mobile Menu */}
-      {isMenuOpen && (
-        <div className="md:hidden bg-slate-800 border-t border-slate-700">
-          <div className="px-4 py-4 space-y-4">
-            <div className="mb-4">
-              <SearchBar />
-            </div>
-            
-            <Link 
-              href="/" 
-              className="block text-slate-300 hover:text-yellow-400 font-medium py-2"
-              onClick={() => setIsMenuOpen(false)}
-            >
-              Home
-            </Link>
+      <div
+        id="mobile-menu"
+        hidden={!isMenuOpen}
+        className="border-t border-white/10 bg-ink md:hidden"
+      >
+        <div className="space-y-6 px-4 py-6">
+          <SearchBar />
 
-            {/* Mobile Categories */}
-            <div>
-              <button 
-                onClick={() => setIsCategoryOpen(!isCategoryOpen)}
-                className="flex items-center justify-between w-full text-slate-300 hover:text-yellow-400 font-medium py-2"
+          <nav aria-label="Mobile" className="flex flex-col">
+            {LINKS.map((link) => (
+              <Link
+                key={link.href}
+                href={link.href}
+                aria-current={isActive(link.href) ? 'page' : undefined}
+                className={`flex items-center justify-between border-b border-white/[0.07] py-3 text-base ${
+                  isActive(link.href) ? 'text-gold' : 'text-ivory'
+                }`}
               >
-                <span>Categories</span>
-                <svg className={`w-4 h-4 transform transition-transform ${isCategoryOpen ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 9l-7 7-7-7" />
-                </svg>
-              </button>
-              {isCategoryOpen && (
-                <div className="pl-4 mt-2 space-y-2 border-l-2 border-slate-700 ml-2">
-                  <Link href="/category/bollywood" className="block text-slate-400 hover:text-yellow-400 py-1" onClick={() => setIsMenuOpen(false)}>Bollywood</Link>
-                  <Link href="/category/hollywood" className="block text-slate-400 hover:text-yellow-400 py-1" onClick={() => setIsMenuOpen(false)}>Hollywood</Link>
-                  <Link href="/category/tollywood" className="block text-slate-400 hover:text-yellow-400 py-1" onClick={() => setIsMenuOpen(false)}>Tollywood</Link>
-                  <Link href="/category/anime" className="block text-slate-400 hover:text-yellow-400 py-1" onClick={() => setIsMenuOpen(false)}>Anime</Link>
-                  <Link href="/category/ott" className="block text-slate-400 hover:text-yellow-400 py-1" onClick={() => setIsMenuOpen(false)}>OTT / Web Series</Link>
-                </div>
-              )}
-            </div>
+                {link.label}
+              </Link>
+            ))}
+          </nav>
 
-            <Link 
-              href="/news" 
-              className="block text-slate-300 hover:text-yellow-400 font-medium py-2"
-              onClick={() => setIsMenuOpen(false)}
-            >
-              News
-            </Link>
-            
-            <Link 
-              href="/box-office" 
-              className="block text-yellow-500 font-medium py-2"
-              onClick={() => setIsMenuOpen(false)}
-            >
-              Box Office
-            </Link>
+          <div>
+            <p className="mb-2 text-xs font-semibold uppercase tracking-[0.18em] text-white/40">Browse</p>
+            <div className="grid grid-cols-2 gap-2">
+              {CATEGORIES.map((category) => (
+                <Link
+                  key={category.href}
+                  href={category.href}
+                  className="border border-white/10 px-3 py-2.5 text-sm text-muted hover:border-white/20 hover:text-ivory"
+                >
+                  {category.label}
+                </Link>
+              ))}
+            </div>
           </div>
         </div>
-      )}
-    </nav>
+      </div>
+    </header>
   );
 }

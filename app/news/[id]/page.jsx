@@ -3,7 +3,8 @@ import { cookies } from 'next/headers';
 import Image from 'next/image';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { IMAGE_BASE_URL } from '@/lib/tmdb';
+import { ArrowLeft, Banknote, Star } from 'lucide-react';
+import { sortBoxOfficeRows } from '@/lib/boxoffice';
 
 export default async function NewsDetailPage({ params }) {
   const cookieStore = cookies();
@@ -19,7 +20,6 @@ export default async function NewsDetailPage({ params }) {
     notFound();
   }
 
-  // Ensure box_office_data is an array
   let boxOfficeData = [];
   try {
     if (Array.isArray(post.box_office_data)) {
@@ -27,105 +27,106 @@ export default async function NewsDetailPage({ params }) {
     } else if (typeof post.box_office_data === 'string') {
       boxOfficeData = JSON.parse(post.box_office_data);
     }
-  } catch (e) {
-    console.error('Error parsing box_office_data:', e);
+  } catch (error) {
+    console.error('Error parsing box_office_data:', error);
   }
 
+  boxOfficeData = sortBoxOfficeRows(boxOfficeData);
+
+  const published = new Date(post.created_at).toLocaleDateString('en-GB', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  });
+
   return (
-    <div className="container mx-auto px-4 py-8 max-w-5xl">
-      <Link href="/news" className="text-purple-400 hover:text-purple-300 mb-6 inline-block transition-colors duration-300 ease-in-out">
-        ← Back to News
+    <div className="mx-auto max-w-4xl space-y-10">
+      <Link
+        href="/news"
+        className="inline-flex items-center gap-2 text-sm text-muted transition-colors hover:text-ivory"
+      >
+        <ArrowLeft size={15} aria-hidden="true" />
+        All news
       </Link>
-      
-      <article className="bg-slate-800 rounded-lg p-6 md:p-8 border border-slate-700">
-        <header className="mb-8">
-          <h1 className="text-3xl md:text-5xl font-bold text-white mb-4">{post.title}</h1>
-          
-          <div className="flex flex-wrap items-center gap-4 text-gray-400 text-sm">
-            <span>
-              Posted: {new Date(post.created_at).toLocaleDateString(undefined, {
-                year: 'numeric',
-                month: 'long',
-                day: 'numeric'
-              })}
-            </span>
-            {post.release_date && (
-               <span className="bg-slate-700 px-2 py-1 rounded text-white">
-                 Release: {post.release_date}
-               </span>
-            )}
+
+      <article>
+        <header className="border-b border-white/10 pb-8">
+          <p className="numeric mb-4 text-xs uppercase tracking-[0.16em] text-white/40">{published}</p>
+          <h1 className="max-w-3xl text-4xl leading-[1.02] text-ivory md:text-5xl">{post.title}</h1>
+
+          <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-muted">
+            {post.release_date && <span>Released {post.release_date}</span>}
             {post.rating && (
-              <span className="text-yellow-500 font-bold text-base">★ {post.rating}</span>
+              <span className="inline-flex items-center gap-1.5 font-semibold text-gold">
+                <Star size={14} aria-hidden="true" className="fill-gold" />
+                {post.rating} / 10
+              </span>
             )}
           </div>
         </header>
 
         {post.video_key && (
-          <div className="aspect-video w-full mb-8 rounded-xl overflow-hidden bg-black shadow-2xl">
-            <iframe 
+          <div className="mt-8 aspect-video w-full overflow-hidden border border-white/10 bg-black">
+            <iframe
               src={`https://www.youtube.com/embed/${post.video_key}`}
-              className="w-full h-full"
+              className="h-full w-full"
               allowFullScreen
-              title="Movie Trailer"
+              title={`${post.title} trailer`}
             />
           </div>
         )}
 
-        <div className="flex flex-col md:flex-row gap-8">
-          {/* Poster Section */}
+        <div className="mt-10 grid gap-10 md:grid-cols-[240px_minmax(0,1fr)]">
           {post.image_url && (
-            <div className="flex-shrink-0 w-full md:w-1/3 max-w-[300px] mx-auto md:mx-0">
-              <div className="relative aspect-[2/3] w-full rounded-lg overflow-hidden shadow-xl border border-slate-600">
-                {post.image_url.startsWith('http') ? (
-                  // Use standard img tag for custom URLs to ensure compatibility
-                  <img 
-                    src={post.image_url} 
-                    alt={post.title}
-                    className="w-full h-full object-cover"
-                  />
-                ) : (
-                  <Image 
-                    src={`${IMAGE_BASE_URL}${post.image_url}`} 
-                    alt={post.title}
-                    fill
-                    className="object-cover"
-                  />
-                )}
-              </div>
+            <div className="relative mx-auto aspect-[2/3] w-48 overflow-hidden border border-white/10 bg-raised md:mx-0 md:w-full">
+              <Image
+                src={post.image_url}
+                alt={`${post.title} poster`}
+                fill
+                sizes="240px"
+                className="object-cover"
+              />
             </div>
           )}
 
-          {/* Content Section */}
-          <div className="flex-1">
-            <h3 className="text-xl font-bold text-white mb-3 border-b border-slate-700 pb-2">Overview</h3>
-            <div className="prose prose-invert max-w-none whitespace-pre-wrap text-gray-300 leading-relaxed mb-8">
+          <div className="min-w-0">
+            <div className="whitespace-pre-wrap text-[1.02rem] leading-[1.75] text-ivory/75">
               {post.content}
             </div>
 
-            {/* Box Office Collection Table */}
-            {boxOfficeData && boxOfficeData.length > 0 && (
-              <div className="mt-8 bg-slate-900/50 p-4 rounded-lg border border-slate-700">
-                <h3 className="text-xl font-bold text-white mb-4 flex items-center gap-2">
-                  <span className="text-green-500">💰</span> Box Office Collection
-                </h3>
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left border-collapse">
+            {boxOfficeData.length > 0 && (
+              <section className="mt-10" aria-labelledby="box-office-heading">
+                <h2 id="box-office-heading" className="mb-4 flex items-center gap-2 border-b border-white/10 pb-3 text-xl text-ivory">
+                  <Banknote size={18} aria-hidden="true" className="text-gold" />
+                  Box office collection
+                </h2>
+                <div className="overflow-x-auto border border-white/10">
+                  <table className="w-full border-collapse text-left text-sm">
+                    <caption className="sr-only">Box office collection by day</caption>
                     <thead>
-                      <tr className="bg-slate-800 text-gray-300 text-sm uppercase">
-                        <th className="p-3 border-b border-slate-600">Day</th>
-                        <th className="p-3 border-b border-slate-600">Collection</th>
+                      <tr className="text-[11px] uppercase tracking-[0.16em] text-white/40">
+                        <th scope="col" className="px-4 py-3 font-semibold">Day</th>
+                        <th scope="col" className="px-4 py-3 text-right font-semibold">Collection</th>
                       </tr>
                     </thead>
                     <tbody>
                       {boxOfficeData.map((row, index) => (
-                        <tr key={index} className="border-b border-slate-700 hover:bg-slate-700/50 transition-colors">
-                          <td className="p-3 text-white font-medium">{row.day}</td>
-                          <td className="p-3 text-green-400 font-bold">{row.amount}</td>
+                        <tr key={index} className="border-t border-white/10">
+                          <td className="px-4 py-3 text-ivory/80">{row.day}</td>
+                          <td className="numeric px-4 py-3 text-right font-semibold text-gold">{row.amount}</td>
                         </tr>
                       ))}
                     </tbody>
                   </table>
                 </div>
+              </section>
+            )}
+
+            {post.tmdb_id && (
+              <div className="mt-8">
+                <Link href={`/movie/${post.tmdb_id}`} className="link-gold">
+                  See the film details →
+                </Link>
               </div>
             )}
           </div>

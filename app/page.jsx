@@ -1,23 +1,23 @@
 import { getMovieDetails } from '@/lib/tmdb';
 import { fetchHomeDataAction } from '@/app/actions/home';
 import HomeFeed from '@/components/HomeFeed';
+import NewsCard from '@/components/NewsCard';
 import { createClient } from '@/utils/supabase/server';
 import { cookies } from 'next/headers';
 import Link from 'next/link';
-import Image from 'next/image';
+import { ArrowRight } from 'lucide-react';
 
 export default async function Home() {
   const cookieStore = cookies();
   const supabase = createClient(cookieStore);
 
-  // Fetch featured movies from Supabase
   let featuredDB = [];
   try {
     const { data, error } = await supabase
       .from('movies_metadata')
       .select('tmdb_id')
       .eq('is_featured', true);
-    
+
     if (error) {
       console.error('Supabase Error (Featured Movies):', error.message);
     } else {
@@ -27,33 +27,32 @@ export default async function Home() {
     console.error('Exception fetching featured movies:', err);
   }
 
-  // Fetch details for featured movies
-  const featuredPromises = featuredDB?.map(item => getMovieDetails(item.tmdb_id)) || [];
+  const featuredPromises = featuredDB?.map((item) => getMovieDetails(item.tmdb_id)) || [];
   const featuredMovies = await Promise.all(featuredPromises);
-  const validFeaturedMovies = featuredMovies.filter(m => m && m.id);
+  const validFeaturedMovies = featuredMovies.filter((movie) => movie && movie.id);
 
-  // Fetch initial home data (Trending & Popular) using the centralized action
-  // This ensures custom trending settings are respected on initial load
   const { trending, popular, trendingMode } = await fetchHomeDataAction('all');
 
   return (
-    <div className="space-y-12">
-      <HomeFeed 
-        initialTrending={trending} 
-        initialPopular={popular} 
+    <div className="space-y-20">
+      <HomeFeed
+        initialTrending={trending}
+        initialPopular={popular}
         initialTrendingMode={trendingMode}
-        featuredMovies={validFeaturedMovies} 
+        featuredMovies={validFeaturedMovies}
       />
 
-      {/* Latest News Section */}
-      <section>
-        <div className="flex justify-between items-center mb-6 border-l-4 border-purple-500 pl-4">
-          <h2 className="text-3xl font-bold">Latest News</h2>
-          <Link href="/news" className="text-purple-400 hover:text-white transition">
-            View All News →
+      <section aria-labelledby="latest-news-heading">
+        <div className="mb-6 flex items-end justify-between gap-4 border-b border-white/10 pb-3">
+          <h2 id="latest-news-heading" className="text-2xl text-ivory md:text-3xl">
+            Latest news
+          </h2>
+          <Link href="/news" className="link-gold">
+            View all
+            <ArrowRight size={15} aria-hidden="true" />
           </Link>
         </div>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 gap-x-6 gap-y-10 md:grid-cols-3">
           <NewsSection />
         </div>
       </section>
@@ -83,36 +82,18 @@ async function NewsSection() {
     console.error('Exception fetching news:', err);
   }
 
-  if (!news || news.length === 0) return <p className="text-gray-400 col-span-3">No news updates.</p>;
+  if (!news || news.length === 0) {
+    return (
+      <p className="col-span-full border border-white/10 px-6 py-12 text-center text-sm text-muted">
+        No news stories have been published yet.
+      </p>
+    );
+  }
 
   return (
     <>
-      {news.map((item) => (
-        <Link href={`/news/${item.id}`} key={item.id} className="block group h-full">
-          <div className="bg-slate-800 rounded-lg overflow-hidden shadow-lg border border-slate-700 h-full flex flex-col">
-            {item.image_url && (
-              <div className="relative h-48 w-full">
-                <Image 
-                  src={item.image_url} 
-                  alt={item.title}
-                  fill
-                  className="object-cover group-hover:scale-105 transition-transform duration-300"
-                />
-              </div>
-            )}
-            <div className="p-4 flex-1 flex flex-col">
-              <h3 className="text-lg font-bold text-white mb-2 group-hover:text-purple-400 transition-colors line-clamp-2">
-                {item.title}
-              </h3>
-              <p className="text-gray-400 text-sm mb-4 line-clamp-3 flex-1">
-                {item.content}
-              </p>
-              <div className="text-gray-500 text-xs mt-auto">
-                {new Date(item.created_at).toLocaleDateString()}
-              </div>
-            </div>
-          </div>
-        </Link>
+      {news.map((item, index) => (
+        <NewsCard key={item.id} post={item} priority={index === 0} />
       ))}
     </>
   );

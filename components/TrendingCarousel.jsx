@@ -1,34 +1,33 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
+import { ArrowRight, ChevronLeft, ChevronRight, Star } from 'lucide-react';
 import { BACKDROP_BASE_URL, IMAGE_BASE_URL } from '@/lib/tmdb';
 
 export default function TrendingCarousel({ movies = [] }) {
   const [currentIndex, setCurrentIndex] = useState(0);
-  const [isHovered, setIsHovered] = useState(false);
+  const [isPaused, setIsPaused] = useState(false);
 
-  // Auto-play
   useEffect(() => {
-    if (movies.length <= 1 || isHovered) return;
+    if (movies.length <= 1 || isPaused) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
     const interval = setInterval(() => {
       setCurrentIndex((prev) => (prev + 1) % movies.length);
-    }, 6000);
+    }, 7000);
     return () => clearInterval(interval);
-  }, [movies.length, isHovered]);
+  }, [movies.length, isPaused]);
 
   if (!movies.length) return null;
 
   const currentMovie = movies[currentIndex];
+  const year = currentMovie.release_date?.split('-')[0];
+  const rating = Number(currentMovie.vote_average);
 
-  const nextSlide = () => {
-    setCurrentIndex((prev) => (prev + 1) % movies.length);
-  };
-
-  const prevSlide = () => {
-    setCurrentIndex((prev) => (prev - 1 + movies.length) % movies.length);
-  };
+  const nextSlide = () => setCurrentIndex((prev) => (prev + 1) % movies.length);
+  const prevSlide = () => setCurrentIndex((prev) => (prev - 1 + movies.length) % movies.length);
 
   const getImageUrl = (path, baseUrl) => {
     if (!path) return null;
@@ -37,103 +36,111 @@ export default function TrendingCarousel({ movies = [] }) {
   };
 
   return (
-    <div 
-      className="relative w-full h-[400px] sm:h-[450px] md:h-[550px] lg:h-[600px] rounded-2xl overflow-hidden bg-slate-900 shadow-2xl group border border-slate-800"
-      onMouseEnter={() => setIsHovered(true)}
-      onMouseLeave={() => setIsHovered(false)}
+    <section
+      aria-roledescription="carousel"
+      aria-label="Trending films"
+      onMouseEnter={() => setIsPaused(true)}
+      onMouseLeave={() => setIsPaused(false)}
+      onFocus={() => setIsPaused(true)}
+      onBlur={() => setIsPaused(false)}
+      className="group relative h-[440px] w-full overflow-hidden border border-white/10 bg-raised sm:h-[500px] md:h-[560px] lg:h-[620px]"
     >
-        {/* Background Image with Transition Effect */}
-        <div key={currentMovie.id} className="absolute inset-0 animate-fadeIn">
-            {currentMovie.backdrop_path ? (
-                <Image
-                    src={getImageUrl(currentMovie.backdrop_path, BACKDROP_BASE_URL)}
-                    alt={currentMovie.title}
-                    fill
-                    className="object-cover opacity-60"
-                    priority
-                />
-            ) : (
-                 <Image
-                    src={getImageUrl(currentMovie.poster_path, IMAGE_BASE_URL)}
-                    alt={currentMovie.title}
-                    fill
-                    className="object-cover opacity-60"
-                    priority
-                />
+      <div key={currentMovie.id} className="absolute inset-0 animate-fadeIn">
+        {currentMovie.backdrop_path || currentMovie.poster_path ? (
+          <Image
+            src={getImageUrl(
+              currentMovie.backdrop_path || currentMovie.poster_path,
+              currentMovie.backdrop_path ? BACKDROP_BASE_URL : IMAGE_BASE_URL
             )}
-            {/* Gradient Overlay */}
-            <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-900/40 to-transparent"></div>
-            <div className="absolute inset-0 bg-gradient-to-r from-slate-950 via-slate-900/40 to-transparent"></div>
+            alt=""
+            fill
+            priority
+            sizes="100vw"
+            className="object-cover opacity-80"
+          />
+        ) : null}
+        <div className="absolute inset-0 bg-gradient-to-t from-ink via-ink/45 to-transparent" />
+        <div className="absolute inset-0 bg-gradient-to-r from-ink via-ink/55 to-transparent md:via-ink/20" />
+      </div>
+
+      <div className="absolute inset-0 flex flex-col justify-end p-5 pb-16 sm:p-8 sm:pb-12 md:p-12">
+        <div className="max-w-3xl animate-slideUp">
+          <h2 className="mb-4 text-4xl leading-[0.98] text-ivory sm:text-5xl md:text-6xl lg:text-7xl">
+            {currentMovie.title}
+          </h2>
+
+          <div className="mb-5 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-ivory/70">
+            {Number.isFinite(rating) && rating > 0 && (
+              <span className="numeric inline-flex items-center gap-1.5 font-semibold text-gold">
+                <Star size={14} aria-hidden="true" className="fill-gold" />
+                {rating.toFixed(1)}
+              </span>
+            )}
+            {year && <span className="numeric">{year}</span>}
+            {currentMovie.original_language && (
+              <span className="uppercase tracking-wider text-ivory/50">
+                {currentMovie.original_language}
+              </span>
+            )}
+          </div>
+
+          {currentMovie.overview && (
+            <p className="mb-7 hidden max-w-xl text-base leading-relaxed text-ivory/70 sm:line-clamp-3">
+              {currentMovie.overview}
+            </p>
+          )}
+
+          <Link
+            href={`/movie/${currentMovie.id}`}
+            className="inline-flex items-center gap-2 bg-gold px-6 py-3 text-sm font-bold text-ink transition-colors hover:bg-amber-300"
+          >
+            View film
+            <ArrowRight size={16} aria-hidden="true" />
+          </Link>
         </div>
+      </div>
 
-        {/* Content */}
-        <div className="absolute bottom-0 left-0 right-0 p-6 md:p-12 text-white z-10 flex flex-col justify-end h-full pointer-events-none">
-            <div className="pointer-events-auto max-w-3xl animate-slideUp">
-                <h2 className="text-3xl md:text-5xl lg:text-6xl font-extrabold mb-3 drop-shadow-[0_2px_10px_rgba(0,0,0,0.8)] leading-tight tracking-tight">
-                    {currentMovie.title}
-                </h2>
-                
-                <div className="flex flex-wrap items-center gap-4 text-sm md:text-base mb-6 text-gray-200">
-                    <span className="bg-yellow-500 text-black font-bold px-3 py-1 rounded-md text-xs uppercase tracking-wider">
-                       Trending
-                    </span>
-                    {currentMovie.vote_average > 0 && (
-                        <span className="flex items-center gap-1 text-yellow-400 font-bold">
-                            <svg className="w-4 h-4 fill-current" viewBox="0 0 24 24"><path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/></svg>
-                            {currentMovie.vote_average?.toFixed(1)}
-                        </span>
-                    )}
-                    <span>{currentMovie.release_date?.split('-')[0]}</span>
-                    {currentMovie.original_language && (
-                        <span className="uppercase border border-white/30 px-2 py-0.5 rounded text-xs">
-                            {currentMovie.original_language}
-                        </span>
-                    )}
-                </div>
-
-                <p className="hidden md:block text-gray-300 text-lg mb-8 line-clamp-3 max-w-2xl drop-shadow-md leading-relaxed">
-                    {currentMovie.overview}
-                </p>
-
-                <div className="flex items-center gap-4">
-                     <Link 
-                        href={`/movie/${currentMovie.id}`}
-                        className="bg-purple-600 hover:bg-purple-700 hover:scale-105 transform transition-all duration-300 text-white px-8 py-4 rounded-xl font-bold flex items-center gap-3 shadow-lg shadow-purple-900/30 group/btn"
-                     >
-                        <svg className="w-6 h-6 fill-current" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
-                        Watch Now
-                     </Link>
-                     <button className="bg-white/10 hover:bg-white/20 hover:scale-105 backdrop-blur-md border border-white/20 text-white px-6 py-4 rounded-xl font-bold transition-all duration-300">
-                        + Watchlist
-                     </button>
-                </div>
-            </div>
+      <div className="absolute bottom-5 right-5 flex items-center gap-4 sm:bottom-8 sm:right-8">
+        <span className="numeric text-xs text-ivory/50">
+          {String(currentIndex + 1).padStart(2, '0')} / {String(movies.length).padStart(2, '0')}
+        </span>
+        <div className="flex items-center gap-1" role="group" aria-label="Choose slide">
+          {movies.map((movie, index) => (
+            <button
+              key={movie.id}
+              type="button"
+              onClick={() => setCurrentIndex(index)}
+              aria-label={`Show ${movie.title}`}
+              aria-current={index === currentIndex ? 'true' : undefined}
+              className="grid h-7 w-5 place-items-center"
+            >
+              <span
+                className={`block h-px transition-all duration-300 ${
+                  index === currentIndex ? 'w-5 bg-gold' : 'w-2.5 bg-white/30 hover:bg-white/60'
+                }`}
+              />
+            </button>
+          ))}
         </div>
-
-        {/* Navigation Buttons */}
-        <button 
+        <div className="hidden items-center gap-2 sm:flex">
+          <button
+            type="button"
             onClick={prevSlide}
-            className="absolute left-4 top-1/2 -translate-y-1/2 bg-black/40 hover:bg-purple-600/80 text-white p-4 rounded-full backdrop-blur-sm opacity-0 group-hover:opacity-100 transition-all duration-300 z-20 -translate-x-4 group-hover:translate-x-0"
-        >
-            <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="3" d="M15 19l-7-7 7-7"></path></svg>
-        </button>
-        <button 
+            aria-label="Previous film"
+            className="grid h-9 w-9 place-items-center border border-white/15 bg-ink/40 text-ivory backdrop-blur-sm transition-colors hover:border-gold hover:text-gold"
+          >
+            <ChevronLeft size={18} aria-hidden="true" />
+          </button>
+          <button
+            type="button"
             onClick={nextSlide}
-            className="absolute right-4 top-1/2 -translate-y-1/2 bg-black/40 hover:bg-purple-600/80 text-white p-4 rounded-full backdrop-blur-sm opacity-0 group-hover:opacity-100 transition-all duration-300 z-20 translate-x-4 group-hover:translate-x-0"
-        >
-            <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="3" d="M9 5l7 7-7 7"></path></svg>
-        </button>
-
-        {/* Dots */}
-        <div className="absolute bottom-6 right-8 flex gap-2 z-20">
-            {movies.map((_, idx) => (
-                <button
-                    key={idx}
-                    onClick={() => setCurrentIndex(idx)}
-                    className={`h-1.5 rounded-full transition-all duration-300 ${idx === currentIndex ? 'w-8 bg-purple-500' : 'w-2 bg-slate-600/80 hover:bg-white'}`}
-                />
-            ))}
+            aria-label="Next film"
+            className="grid h-9 w-9 place-items-center border border-white/15 bg-ink/40 text-ivory backdrop-blur-sm transition-colors hover:border-gold hover:text-gold"
+          >
+            <ChevronRight size={18} aria-hidden="true" />
+          </button>
         </div>
-    </div>
+      </div>
+    </section>
   );
 }

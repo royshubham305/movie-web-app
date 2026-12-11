@@ -10,7 +10,9 @@ import {
   createOrUpdateMoviePost 
 } from '@/app/actions/admin';
 import { IMAGE_BASE_URL } from '@/lib/tmdb';
+import { sortBoxOfficeRows } from '@/lib/boxoffice';
 import Image from 'next/image';
+import { X } from 'lucide-react';
 
 const CATEGORIES = [
   { id: 'all', label: 'World Level' },
@@ -190,7 +192,7 @@ export default function PopularManager() {
           rating: post.rating,
           day: '',
           amount: '',
-          data: post.box_office_data || [],
+          data: sortBoxOfficeRows(post.box_office_data),
           published: post.published // Use existing status
         };
       }
@@ -218,7 +220,7 @@ export default function PopularManager() {
     if (!revenueForm.day || !revenueForm.amount) return;
     setRevenueForm(prev => ({
       ...prev,
-      data: [...prev.data, { day: prev.day, amount: prev.amount }],
+      data: sortBoxOfficeRows([...prev.data, { day: prev.day, amount: prev.amount }]),
       day: '',
       amount: ''
     }));
@@ -244,7 +246,7 @@ export default function PopularManager() {
       video_key: revenueForm.video_key,
       release_date: revenueForm.release_date,
       rating: revenueForm.rating,
-      box_office_data: revenueForm.data,
+      box_office_data: sortBoxOfficeRows(revenueForm.data),
       published: revenueForm.published
     };
 
@@ -271,17 +273,30 @@ export default function PopularManager() {
 
   return (
     <div className="space-y-6 relative">
-      <div className="bg-slate-900/60 border border-slate-800 rounded-xl p-5 md:p-6 shadow">
+      <div className="bg-white/[0.03] border border-white/10 p-5 md:p-6 shadow">
         <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-3">
           <div>
-            <h2 className="text-2xl md:text-3xl font-extrabold tracking-tight">Popular Manager</h2>
-            <p className="text-sm text-slate-400 mt-1">Build a custom Popular list and auto-create a News post for each movie.</p>
+            <h2 className="text-2xl md:text-3xl tracking-tight">Popular Manager</h2>
+            <p className="text-sm text-muted mt-1">Build a custom Popular list and auto-create a News post for each movie.</p>
           </div>
-          <div className="text-xs font-semibold text-slate-300">
-            Category: <span className="text-white">{CATEGORIES.find(c => c.id === activeCategory).label}</span>
+          <div className="text-xs font-semibold text-ivory/80">
+            Category: <span className="text-ivory">{CATEGORIES.find(c => c.id === activeCategory).label}</span>
           </div>
         </div>
       </div>
+
+      <details className="border border-white/10 bg-white/[0.02]">
+        <summary className="cursor-pointer list-none px-4 py-3 text-sm font-semibold text-ivory [&::-webkit-details-marker]:hidden">
+          How popular works
+        </summary>
+        <ol className="list-inside list-decimal space-y-2 border-t border-white/10 px-4 py-4 text-sm leading-relaxed text-muted">
+          <li>Pick a category, then add movies from the right-hand panel to build that list.</li>
+          <li>Added movies appear on the homepage immediately; no publish step is needed for the list itself.</li>
+          <li>Press Edit post on a movie to manage its news post and box-office rows.</li>
+          <li>Box-office rows sort themselves by day number, so enter them in any order.</li>
+        </ol>
+      </details>
+
       {/* Category Selector */}
       <div className="flex flex-wrap gap-3">
         {CATEGORIES.map((cat) => (
@@ -289,10 +304,10 @@ export default function PopularManager() {
             key={cat.id}
             onClick={() => setActiveCategory(cat.id)}
             disabled={loading}
-            className={`px-5 py-2 rounded-full font-bold transition-all border ${
+            className={`border px-4 py-2 text-sm font-semibold transition-colors ${
               activeCategory === cat.id
-                ? 'bg-yellow-500 text-black border-yellow-400 shadow-lg shadow-yellow-500/10'
-                : 'bg-slate-900 text-slate-200 border-slate-800 hover:bg-slate-800 hover:border-slate-700'
+                ? 'border-gold/40 bg-gold/10 text-gold'
+                : 'border-white/15 text-white/50 hover:border-white/30 hover:text-ivory'
             } ${(loading) ? 'opacity-70 cursor-not-allowed' : ''}`}
           >
             {cat.label}
@@ -304,10 +319,10 @@ export default function PopularManager() {
         
         <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
           {/* Current Custom List */}
-          <div className="bg-slate-800 p-6 rounded-lg border border-slate-700">
-            <h3 className="text-xl font-bold mb-4 flex items-center gap-2">
-              <span className="text-yellow-500">★</span> Current Custom List
-              <span className="text-sm font-normal text-gray-400 ml-auto">
+          <div className="bg-white/[0.04] p-6 border border-white/10">
+            <h3 className="text-xl mb-4 flex items-center gap-2">
+              <span className="text-gold">★</span> Current Custom List
+              <span className="text-sm font-normal text-muted ml-auto">
                 {currentMovies.length} movies
               </span>
             </h3>
@@ -318,26 +333,26 @@ export default function PopularManager() {
             <div className="space-y-4 max-h-[600px] overflow-y-auto pr-2">
               {currentMovies.length > 0 ? (
                 currentMovies.map((movie) => (
-                  <div key={movie.id} className="flex gap-4 bg-slate-900 p-3 rounded border border-slate-700 items-start">
+                  <div key={movie.id} className="flex gap-4 bg-white/[0.02] p-3 border border-white/10 items-start">
                     <div className="relative w-16 h-24 flex-shrink-0">
                       {movie.poster_path && (
                         <Image
                           src={`${IMAGE_BASE_URL}${movie.poster_path}`}
                           alt={movie.title}
                           fill
-                          className="object-cover rounded"
+                          className="object-cover"
                         />
                       )}
                     </div>
                     <div className="flex-1 min-w-0">
                       <h3 className="font-bold text-sm truncate">{movie.title}</h3>
-                      <p className="text-xs text-gray-400 mb-2">{movie.release_date?.split('-')[0]}</p>
+                      <p className="text-xs text-muted mb-2">{movie.release_date?.split('-')[0]}</p>
                       
                       <button 
                         onClick={() => openRevenueModal(movie)}
-                        className="text-xs bg-green-700 hover:bg-green-600 text-white px-2 py-1 rounded flex items-center gap-1"
+                        className="text-xs bg-gold hover:bg-amber-300 text-ink px-2 py-1 flex items-center gap-1"
                       >
-                        <span>💰 Revenue / Post</span>
+                        <span>Edit post</span>
                       </button>
                     </div>
                     <button
@@ -352,7 +367,7 @@ export default function PopularManager() {
                   </div>
                 ))
               ) : (
-                <div className="text-center py-8 text-gray-400 border-2 border-dashed border-slate-700 rounded">
+                <div className="text-center py-8 text-muted border border-dashed border-white/10">
                   <p>No custom movies set.</p>
                   <p className="text-sm mt-2">The homepage will automatically show the popular movies for this category.</p>
                 </div>
@@ -362,8 +377,8 @@ export default function PopularManager() {
         </div>
 
         {/* Right Column: Add New Movies */}
-        <div className="bg-slate-800 p-6 rounded-lg border border-slate-700">
-          <h2 className="text-xl font-bold mb-4">Add Movies to Popular</h2>
+        <div className="bg-white/[0.04] p-6 border border-white/10">
+          <h2 className="text-xl mb-4">Add Movies to Popular</h2>
           
           <div className="mb-6">
             <input
@@ -371,7 +386,7 @@ export default function PopularManager() {
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search by title..."
-              className="w-full bg-slate-950/40 border border-slate-700 rounded-lg px-4 py-2 text-white focus:outline-none focus:border-yellow-500"
+              className="w-full bg-white/[0.03] border border-white/10 px-4 py-2 text-ivory focus:outline-none focus:border-gold/70"
             />
           </div>
 
@@ -390,15 +405,15 @@ export default function PopularManager() {
                   />
                 ))
               ) : (
-                <div className="text-center py-8 text-gray-400">No results found.</div>
+                <div className="text-center py-8 text-muted">No results found.</div>
               )
             ) : (
               // Suggestions View
               <div>
-                <h3 className="text-sm font-bold text-gray-400 mb-3 uppercase tracking-wider">Popular Suggestions</h3>
+                <h3 className="text-sm font-bold text-muted mb-3 uppercase tracking-wider">Popular Suggestions</h3>
                 {suggestionsLoading ? (
-                  <div className="text-center py-4 text-xs text-gray-500">Loading suggestions...</div>
-                ) : (
+                  <div className="text-center py-4 text-xs text-muted">Loading suggestions...</div>
+                ) : suggestions.length > 0 ? (
                   suggestions.map((movie) => (
                     <MovieResultItem 
                       key={movie.id} 
@@ -408,6 +423,8 @@ export default function PopularManager() {
                       onAdd={() => handleAdd(movie)}
                     />
                   ))
+                ) : (
+                  <p className="py-6 text-sm text-muted">No suggestions right now. Use the search field above.</p>
                 )}
               </div>
             )}
@@ -419,35 +436,41 @@ export default function PopularManager() {
       {/* Revenue Modal */}
       {revenueModal.isOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4">
-          <div className="bg-slate-800 w-full max-w-lg rounded-lg border border-slate-700 shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
-            <div className="p-4 border-b border-slate-700 flex justify-between items-center bg-slate-900 shrink-0">
-              <h3 className="font-bold text-lg">
+          <div className="bg-surface w-full max-w-lg border border-white/10 shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
+            <div className="p-4 border-b border-white/10 flex justify-between items-center bg-ink/60 shrink-0">
+              <h3 className="text-lg">
                 {revenueModal.isNewImport ? 'Import New Movie' : `Manage Post: ${revenueModal.movie?.title}`}
               </h3>
-              <button onClick={closeRevenueModal} className="text-gray-400 hover:text-white">✕</button>
+              <button
+                onClick={closeRevenueModal}
+                aria-label="Close"
+                className="text-muted hover:text-ivory"
+              >
+                <X size={18} aria-hidden="true" />
+              </button>
             </div>
             
             <div className="p-6 space-y-6 overflow-y-auto flex-1">
               {revenueModal.isLoading ? (
                 <div className="flex justify-center items-center py-12">
-                  <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-white"></div>
-                  <span className="ml-3 text-gray-300">Fetching details...</span>
+                  <div className="animate-spin h-8 w-8 rounded-full border-2 border-white/15 border-t-gold"></div>
+                  <span className="ml-3 text-ivory/80">Fetching details...</span>
                 </div>
               ) : (
                 <>
                   <div className="space-y-4">
-                    <h4 className="text-xs text-gray-400 uppercase font-bold border-b border-slate-700 pb-2">
+                    <h4 className="text-xs text-muted uppercase font-bold border-b border-white/10 pb-2">
                       Create Post for: {revenueForm.title}
                     </h4>
 
                     {/* Title */}
                     <div>
-                      <label className="block text-xs text-gray-500 mb-1">Title</label>
+                      <label className="block text-xs text-muted mb-1">Title</label>
                       <input
                         type="text"
                         value={revenueForm.title}
                         onChange={(e) => setRevenueForm({...revenueForm, title: e.target.value})}
-                        className="w-full bg-slate-900 border border-slate-600 rounded px-3 py-2 text-white focus:border-yellow-500 focus:outline-none"
+                        className="w-full bg-white/[0.02] border border-white/15 px-3 py-2 text-ivory focus:border-gold/70 focus:outline-none"
                       />
                     </div>
 
@@ -458,36 +481,36 @@ export default function PopularManager() {
                         id="published"
                         checked={revenueForm.published}
                         onChange={(e) => setRevenueForm({...revenueForm, published: e.target.checked})}
-                        className="w-4 h-4 rounded border-slate-600 bg-slate-900 text-yellow-500 focus:ring-yellow-500 focus:ring-offset-slate-800"
+                        className="h-4 w-4 accent-gold"
                       />
-                      <label htmlFor="published" className="text-sm text-gray-300 select-none">
+                      <label htmlFor="published" className="text-sm text-ivory/80 select-none">
                         Publish to Latest News
                       </label>
                     </div>
 
                     {/* Overview / Content */}
                     <div>
-                      <label className="block text-xs text-gray-500 mb-1">Overview / Content</label>
+                      <label className="block text-xs text-muted mb-1">Overview / Content</label>
                       <textarea
                         rows={4}
                         value={revenueForm.content}
                         onChange={(e) => setRevenueForm({...revenueForm, content: e.target.value})}
-                        className="w-full bg-slate-900 border border-slate-600 rounded px-3 py-2 text-white focus:border-yellow-500 focus:outline-none text-sm"
+                        className="w-full bg-white/[0.02] border border-white/15 px-3 py-2 text-ivory focus:border-gold/70 focus:outline-none text-sm"
                       />
                     </div>
 
                     {/* Image URL */}
                     <div>
-                      <label className="block text-xs text-gray-500 mb-1">Image URL</label>
+                      <label className="block text-xs text-muted mb-1">Image URL</label>
                       <input
                         type="text"
                         value={revenueForm.image_url}
                         onChange={(e) => setRevenueForm({...revenueForm, image_url: e.target.value})}
                         placeholder="https://..."
-                        className="w-full bg-slate-900 border border-slate-600 rounded px-3 py-2 text-white focus:border-yellow-500 focus:outline-none mb-2"
+                        className="w-full bg-white/[0.02] border border-white/15 px-3 py-2 text-ivory focus:border-gold/70 focus:outline-none mb-2"
                       />
                       {revenueForm.image_url && (
-                        <div className="relative w-full h-48 rounded overflow-hidden border border-slate-700">
+                        <div className="relative w-full h-48 overflow-hidden border border-white/10">
                           <Image 
                             src={revenueForm.image_url} 
                             alt="Preview" 
@@ -501,41 +524,41 @@ export default function PopularManager() {
                     {/* Video Key & Rating */}
                     <div className="grid grid-cols-2 gap-4">
                       <div>
-                        <label className="block text-xs text-gray-500 mb-1">Video Key (YouTube)</label>
+                        <label className="block text-xs text-muted mb-1">Video Key (YouTube)</label>
                         <input
                           type="text"
                           value={revenueForm.video_key}
                           onChange={(e) => setRevenueForm({...revenueForm, video_key: e.target.value})}
                           placeholder="Ex: d9MyqW3xTuY"
-                          className="w-full bg-slate-900 border border-slate-600 rounded px-3 py-2 text-white focus:border-yellow-500 focus:outline-none font-mono text-sm"
+                          className="w-full bg-white/[0.02] border border-white/15 px-3 py-2 text-ivory focus:border-gold/70 focus:outline-none font-mono text-sm"
                         />
                       </div>
                       <div>
-                         <label className="block text-xs text-gray-500 mb-1">Rating</label>
+                         <label className="block text-xs text-muted mb-1">Rating</label>
                          <input
                            type="text"
                            value={revenueForm.rating}
                            onChange={(e) => setRevenueForm({...revenueForm, rating: e.target.value})}
                            placeholder="Ex: 7.5"
-                           className="w-full bg-slate-900 border border-slate-600 rounded px-3 py-2 text-white focus:border-yellow-500 focus:outline-none"
+                           className="w-full bg-white/[0.02] border border-white/15 px-3 py-2 text-ivory focus:border-gold/70 focus:outline-none"
                          />
                       </div>
                     </div>
 
                     {/* Release Date */}
                     <div>
-                      <label className="block text-xs text-gray-500 mb-1">Release Date</label>
+                      <label className="block text-xs text-muted mb-1">Release Date</label>
                       <input
                         type="date"
                         value={revenueForm.release_date}
                         onChange={(e) => setRevenueForm({...revenueForm, release_date: e.target.value})}
-                        className="w-full bg-slate-900 border border-slate-600 rounded px-3 py-2 text-white focus:border-yellow-500 focus:outline-none"
+                        className="w-full bg-white/[0.02] border border-white/15 px-3 py-2 text-ivory focus:border-gold/70 focus:outline-none"
                       />
                     </div>
                     
                     {/* Box Office Data (Optional) */}
                     <div>
-                      <label className="block text-xs text-gray-500 mb-2 font-bold uppercase">Box Office Collection (Optional)</label>
+                      <label className="block text-xs text-muted mb-2 font-bold uppercase">Box Office Collection (Optional)</label>
                       
                       <div className="flex gap-2 mb-2">
                         <input 
@@ -543,19 +566,19 @@ export default function PopularManager() {
                           placeholder="Day (e.g. Day 1)" 
                           value={revenueForm.day}
                           onChange={(e) => setRevenueForm({...revenueForm, day: e.target.value})}
-                          className="flex-1 bg-slate-900 border border-slate-600 rounded px-3 py-2 text-xs"
+                          className="min-w-0 flex-1 bg-white/[0.02] border border-white/15 px-3 py-2 text-xs"
                         />
                         <input 
                           type="text" 
                           placeholder="Amount (e.g. 10 Cr)" 
                           value={revenueForm.amount}
                           onChange={(e) => setRevenueForm({...revenueForm, amount: e.target.value})}
-                          className="flex-1 bg-slate-900 border border-slate-600 rounded px-3 py-2 text-xs"
+                          className="min-w-0 flex-1 bg-white/[0.02] border border-white/15 px-3 py-2 text-xs"
                         />
                         <button 
                           onClick={addRevenueRow}
                           type="button"
-                          className="bg-blue-600 hover:bg-blue-500 text-white px-3 py-2 rounded text-xs font-bold"
+                          className="bg-gold hover:bg-amber-300 text-ink px-3 py-2 text-xs font-bold"
                         >
                           Add
                         </button>
@@ -563,11 +586,11 @@ export default function PopularManager() {
 
                       <div className="space-y-1 max-h-32 overflow-y-auto">
                         {revenueForm.data.map((row, index) => (
-                          <div key={index} className="flex justify-between items-center bg-slate-900 p-2 rounded text-xs border border-slate-700">
+                          <div key={index} className="flex justify-between items-center bg-white/[0.02] p-2 text-xs border border-white/10">
                             <span>{row.day}: {row.amount}</span>
                             <button 
                               onClick={() => removeRevenueRow(index)}
-                              className="text-red-400 hover:text-white"
+                              className="text-red-400 hover:text-ivory"
                             >
                               ×
                             </button>
@@ -581,21 +604,21 @@ export default function PopularManager() {
               )}
             </div>
 
-            <div className="p-4 border-t border-slate-700 bg-slate-900 shrink-0 flex justify-end gap-3">
+            <div className="p-4 border-t border-white/10 bg-ink/60 shrink-0 flex justify-end gap-3">
               <button 
                 onClick={closeRevenueModal}
-                className="px-4 py-2 rounded text-sm font-bold text-gray-400 hover:text-white"
+                className="px-4 py-2 text-sm font-bold text-muted hover:text-ivory"
               >
                 Cancel
               </button>
               <button 
                 onClick={saveRevenue}
                 disabled={savingRevenue}
-                className="bg-green-600 hover:bg-green-500 text-white px-6 py-2 rounded text-sm font-bold flex items-center gap-2"
+                className="bg-gold hover:bg-amber-300 text-ink px-6 py-2 text-sm font-bold flex items-center gap-2"
               >
                 {savingRevenue ? (
                   <>
-                    <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
+                    <div className="h-4 w-4 animate-spin rounded-full border-2 border-ink/30 border-t-ink"></div>
                     Saving...
                   </>
                 ) : (
@@ -613,35 +636,35 @@ export default function PopularManager() {
 // Helper Component for List Items
 function MovieResultItem({ movie, isAdded, isImporting, onAdd }) {
   return (
-    <div className="flex gap-4 bg-slate-900 p-3 rounded border border-slate-700 items-center">
-      <div className="relative w-12 h-18 flex-shrink-0 bg-slate-800">
+    <div className="flex gap-4 bg-white/[0.02] p-3 border border-white/10 items-center">
+      <div className="relative h-[72px] w-12 flex-shrink-0 bg-white/[0.04]">
         {movie.poster_path ? (
           <Image
             src={`${IMAGE_BASE_URL}${movie.poster_path}`}
             alt={movie.title}
             width={48}
             height={72}
-            className="object-cover rounded"
+            className="object-cover"
           />
         ) : (
-          <div className="w-12 h-[72px] flex items-center justify-center text-xs text-gray-600">No Img</div>
+          <div className="w-12 h-[72px] flex items-center justify-center text-xs text-ivory/25">No Img</div>
         )}
       </div>
       <div className="flex-1 min-w-0">
         <h4 className="font-bold text-sm truncate">{movie.title}</h4>
-        <p className="text-xs text-gray-400">{movie.release_date?.split('-')[0]}</p>
+        <p className="text-xs text-muted">{movie.release_date?.split('-')[0]}</p>
       </div>
       <button
         onClick={onAdd}
         disabled={isAdded || isImporting}
-        className={`px-3 py-1 rounded text-xs font-bold transition-all ${
+        className={`px-3 py-1  text-xs font-bold transition-all ${
           isAdded
-            ? 'bg-gray-700 text-gray-400 cursor-not-allowed'
-            : 'bg-yellow-500 hover:bg-yellow-400 text-black'
+            ? 'bg-white/[0.06] text-muted cursor-not-allowed'
+            : 'bg-gold hover:bg-amber-300 text-ink'
         }`}
       >
         <span className="inline-flex items-center gap-2">
-          {isImporting && <div className="animate-spin rounded-full h-3 w-3 border-b-2 border-black"></div>}
+          {isImporting && <div className="animate-spin h-3 w-3 rounded-full border-2 border-ink/30 border-t-ink"></div>}
           {isAdded ? 'Added' : (isImporting ? 'Importing...' : 'Add & Import')}
         </span>
       </button>

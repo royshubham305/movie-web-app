@@ -12,7 +12,7 @@ A modern Next.js movie application with a powerful Admin Dashboard, supporting b
 
 - Next.js 14 (App Router)
 - React 18
-- Tailwind CSS (with tailwind-merge) + clsx
+- Tailwind CSS
 - Supabase (Auth + Postgres) using @supabase/ssr and @supabase/supabase-js
 - TMDB API for movie discovery/details
 
@@ -46,6 +46,17 @@ A modern Next.js movie application with a powerful Admin Dashboard, supporting b
   - Any UI section that renders the stored movie page data
 
 ## Database (Supabase)
+
+### Setup
+
+Run [setup_database.sql](file:///c:/Users/roysh/Desktop/movie%20web%20app/setup_database.sql) once in the Supabase SQL editor, then run each file in `supabase/migrations/` in order. `setup_database.sql` is idempotent and safe to re-run.
+
+After signing up, promote your account to admin:
+
+```sql
+update public.profiles set role = 'admin'
+where id = (select id from auth.users where email = 'you@example.com');
+```
 
 ### Tables Used
 
@@ -88,7 +99,9 @@ NEXT_PUBLIC_SUPABASE_URL=your_supabase_url
 NEXT_PUBLIC_SUPABASE_ANON_KEY=your_supabase_anon_key
 ```
 
-3. Run the dev server:
+3. Create the database schema: run `setup_database.sql`, then the files in `supabase/migrations/` (see [Database](#database-supabase)).
+
+4. Run the dev server:
 
 ```bash
 npm run dev

@@ -1,9 +1,13 @@
 import { createClient } from '@/utils/supabase/server';
 import { cookies } from 'next/headers';
-import Link from 'next/link';
-import Image from 'next/image';
+import NewsCard from '@/components/NewsCard';
 
 export const dynamic = 'force-dynamic';
+
+export const metadata = {
+  title: 'News',
+  description: 'Release news, box office reports, and stories from the world of film.',
+};
 
 export default async function NewsPage() {
   const cookieStore = cookies();
@@ -15,47 +19,28 @@ export default async function NewsPage() {
     .eq('published', true)
     .order('created_at', { ascending: false });
 
+  const stories = news || [];
+
   return (
-    <div className="container mx-auto px-4 py-8">
-      <h1 className="text-3xl font-bold mb-8 text-white border-l-4 border-purple-500 pl-4">Latest News</h1>
-      
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-        {news?.map((item) => (
-          <Link href={`/news/${item.id}`} key={item.id} className="block group">
-            <div className="bg-slate-800 rounded-lg overflow-hidden shadow-lg border border-slate-700 h-full flex flex-col">
-              {item.image_url && (
-                <div className="relative h-48 w-full">
-                  <Image 
-                    src={item.image_url} 
-                    alt={item.title}
-                    fill
-                    className="object-cover group-hover:scale-105 transition-transform duration-300"
-                  />
-                </div>
-              )}
-              <div className="p-6 flex-1 flex flex-col">
-                <h2 className="text-xl font-bold text-white mb-2 group-hover:text-purple-400 transition-colors">
-                  {item.title}
-                </h2>
-                <p className="text-gray-400 text-sm mb-4 line-clamp-3 flex-1">
-                  {item.content}
-                </p>
-                <div className="text-gray-500 text-xs mt-auto">
-                  {new Date(item.created_at).toLocaleDateString(undefined, {
-                    year: 'numeric',
-                    month: 'long',
-                    day: 'numeric'
-                  })}
-                </div>
-              </div>
-            </div>
-          </Link>
-        ))}
-        
-        {(!news || news.length === 0) && (
-          <p className="text-gray-400">No news updates yet.</p>
-        )}
-      </div>
+    <div className="space-y-10">
+      <header className="flex flex-col gap-5 border-b border-white/10 pb-6 md:flex-row md:items-end md:justify-between">
+        <h1 className="text-4xl leading-[0.98] text-ivory md:text-6xl">Latest news</h1>
+        <p className="max-w-md text-sm leading-relaxed text-muted md:text-right">
+          Release news, box office reports, and the stories worth following.
+        </p>
+      </header>
+
+      {stories.length > 0 ? (
+        <div className="grid grid-cols-1 gap-x-6 gap-y-10 md:grid-cols-2 lg:grid-cols-3">
+          {stories.map((story, index) => (
+            <NewsCard key={story.id} post={story} priority={index === 0} />
+          ))}
+        </div>
+      ) : (
+        <p className="border border-white/10 px-6 py-16 text-center text-sm text-muted">
+          No news stories have been published yet.
+        </p>
+      )}
     </div>
   );
 }
