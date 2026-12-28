@@ -1,0 +1,4 @@
+import { getUpcomingMovies } from '@/lib/tmdb';
+import MovieCard from '@/components/MovieCard';
+export const metadata={title:'Upcoming'};
+export default async function UpcomingPage(){const data=await getUpcomingMovies();const movies=data?.results||[];return <div className="space-y-8"><header className="border-b border-white/10 pb-6"><h1 className="text-4xl text-ivory md:text-6xl">Upcoming</h1><p className="mt-3 text-muted">Upcoming films from TMDB India region. Dates can change by distributor announcement.</p></header>{movies.length?<div className="grid grid-cols-2 gap-x-5 gap-y-8 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5">{movies.map((m)=><MovieCard key={m.id} movie={m}/>)}</div>:<p className="border border-white/10 p-8 text-muted">Upcoming films are not available. Check TMDB environment variables.</p>}</div>;}

@@ -2,6 +2,8 @@ import Link from 'next/link';
 import { getCategoryMovies } from '@/lib/tmdb';
 import CategoryMovieList from '@/components/CategoryMovieList';
 import { CATEGORIES, getCategoryLabel } from '@/lib/categories';
+import { getCatalog } from '@/app/actions/final';
+import { boxOfficeTotalCrore, formatCroreValue } from '@/lib/movie-utils.mjs';
 
 const INTROS = {
   bollywood: 'Hindi-language cinema, from the big Friday releases to the films still being talked about.',
@@ -9,6 +11,8 @@ const INTROS = {
   tollywood: 'Telugu cinema, from the action spectacles to the breakouts.',
   anime: 'Japanese animation, from current series to enduring favourites.',
   ott: 'Series and films made for streaming, across English and Hindi.',
+  'south-indian': 'Tamil, Telugu, Malayalam and Kannada cinema with sourced collections where published.',
+  'pan-india': 'Pan India films with ranked sourced box office collections, source, date and Estimate label.',
 };
 
 export async function generateMetadata({ params }) {
@@ -25,6 +29,8 @@ export default async function CategoryPage({ params }) {
   const items = data?.results || [];
   const unavailable = data === null;
   const label = getCategoryLabel(slug);
+  const catalog = await getCatalog();
+  const collectionMovies = catalog.filter((m)=>m.box_office_data?.length && (slug==='pan-india' ? ['Bollywood','Tollywood','South Indian','Pan India Films'].includes(m.industry) : slug==='south-indian' ? ['Tollywood','South Indian'].includes(m.industry) : m.industry===label)).sort((a,b)=>(boxOfficeTotalCrore(b.box_office_data)||0)-(boxOfficeTotalCrore(a.box_office_data)||0)).slice(0,17);
 
   return (
     <div className="space-y-10">
@@ -55,6 +61,7 @@ export default async function CategoryPage({ params }) {
         ))}
       </nav>
 
+      {collectionMovies.length>0&&<section className="border border-gold/25 bg-raised/40 p-5"><h2 className="text-2xl text-ivory">{label} Box Office Collections</h2><div className="mt-4 divide-y divide-white/10">{collectionMovies.map((m,i)=><Link key={m.id} href={`/movie/${m.tmdb_id}`} className="flex flex-wrap items-center justify-between gap-3 py-3 text-sm"><span className="font-semibold text-ivory">{i+1}. {m.title}<span className="block text-xs font-normal text-muted">{m.box_office_source || 'Source recorded'} · {m.box_office_label || 'Estimate'} · {m.release_date || ''}</span></span><strong className="numeric text-gold">{formatCroreValue(boxOfficeTotalCrore(m.box_office_data))}</strong></Link>)}</div></section>}
       {unavailable ? (
         <div className="border border-white/10 px-6 py-14">
           <p className="text-xl text-ivory">The catalogue did not answer.</p>

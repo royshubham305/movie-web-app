@@ -8,7 +8,7 @@ import NewsCard from '@/components/NewsCard';
 
 export const metadata = {
   title: 'Search',
-  description: 'Search films, series and news across AB Reviews.',
+  description: 'Search any film by name across AB Reviews box office.',
 };
 
 const SUGGESTIONS = [
@@ -43,7 +43,8 @@ export default async function SearchPage({ searchParams }) {
     }
 
     const tmdbResults = await searchMoviesAction(query);
-    tmdbMovies = (tmdbResults?.results || []).filter((movie) => movie.poster_path);
+    // Keep films without a poster. Old and upcoming titles often have none.
+    tmdbMovies = tmdbResults?.results || [];
   }
 
   const totalResults = localPosts.length + tmdbMovies.length;
@@ -57,7 +58,7 @@ export default async function SearchPage({ searchParams }) {
         <p className="mt-3 text-sm leading-relaxed text-muted">
           {hasQuery
             ? `${totalResults} ${totalResults === 1 ? 'result' : 'results'} across site stories and the film catalogue.`
-            : 'Find a film, a series, or a story we have written about it.'}
+            : 'Type a movie name. Old, current and upcoming films all work. No year needed.'}
         </p>
 
         <form action="/search" method="get" role="search" className="mt-7 flex">
@@ -73,7 +74,7 @@ export default async function SearchPage({ searchParams }) {
               name="q"
               type="search"
               defaultValue={query}
-              placeholder="Try a title, a director, or a story"
+              placeholder="Type a movie name, any year"
               className="h-12 w-full border border-white/15 bg-white/[0.04] pl-11 pr-4 text-ivory outline-none placeholder:text-white/35 focus:border-gold/70"
             />
           </div>
@@ -131,7 +132,7 @@ export default async function SearchPage({ searchParams }) {
           </div>
           <div className="grid grid-cols-2 gap-x-5 gap-y-8 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
             {tmdbMovies.map((movie) => (
-              <MovieCard key={movie.id} movie={movie} />
+              <MovieCard key={movie.id} movie={movie} showMeta />
             ))}
           </div>
         </section>

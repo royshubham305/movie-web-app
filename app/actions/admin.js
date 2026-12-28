@@ -1,25 +1,8 @@
 'use server'
 
-import { createClient } from '@/utils/supabase/server'
-import { cookies } from 'next/headers'
+import { requireAdmin } from '@/lib/admin-auth'
 
-// Admin Check Helper
-async function checkAdmin() {
-  const cookieStore = cookies()
-  const supabase = createClient(cookieStore)
-  const { data: { user } } = await supabase.auth.getUser()
-
-  if (!user) throw new Error('Not authenticated')
-
-  const { data: profile } = await supabase
-    .from('profiles')
-    .select('role')
-    .eq('id', user.id)
-    .single()
-
-  if (profile?.role !== 'admin') throw new Error('Unauthorized')
-  return supabase
-}
+export async function checkAdmin() { const ctx = await requireAdmin(); return ctx.supabase; }
 
 export async function publishPost(prevState, formData) {
   const title = formData.get('title')
@@ -292,18 +275,30 @@ export async function createMoviePost(prevState, formData) {
     // But since we want to control it, we should check if it's explicitly 'false'
     const publishedRaw = formData.get('published');
     const published = publishedRaw !== null ? publishedRaw === 'true' : true;
+    const box_office_source = formData.get('box_office_source') || null;
+    const box_office_label = formData.get('box_office_label') || null;
+    const ab_verdict = formData.get('ab_verdict') || null;
 
     if (!tmdb_id) throw new Error("TMDB ID is required");
 
-    // Check if exists
+    // Import or update by TMDB id, so the same film never duplicates.
     const { data: existing } = await supabase
       .from('news')
-      .select('id')
+      .select('*')
       .eq('tmdb_id', tmdb_id)
       .single();
 
     if (existing) {
-      return { type: 'error', message: 'A post for this movie already exists.' };
+      const { error } = await supabase.from('news').update({
+        title, content, image_url, video_key, release_date, rating,
+        box_office_data: box_office_data.length ? box_office_data : existing.box_office_data,
+        ...(box_office_source ? { box_office_source } : {}),
+        ...(box_office_label ? { box_office_label } : {}),
+        ...(ab_verdict ? { ab_verdict } : {}),
+        published, updated_at: new Date().toISOString()
+      }).eq('id', existing.id);
+      if (error) throw error;
+      return { type: 'success', message: 'Movie updated from TMDB. No duplicate was created.' };
     }
 
     const { error } = await supabase
@@ -317,6 +312,9 @@ export async function createMoviePost(prevState, formData) {
         release_date,
         rating,
         box_office_data,
+        ...(box_office_source ? { box_office_source } : {}),
+        ...(box_office_label ? { box_office_label } : {}),
+        ...(ab_verdict ? { ab_verdict } : {}),
         author_id: user.id,
         published
       });
@@ -364,6 +362,9 @@ export async function createOrUpdateMoviePost(data) {
       rating: data.rating === '' ? null : data.rating,
       box_office_data: data.box_office_data,
       published: data.published !== undefined ? data.published : true,
+      ...(data.box_office_source ? { box_office_source: data.box_office_source } : {}),
+      ...(data.box_office_label ? { box_office_label: data.box_office_label } : {}),
+      ...(data.ab_verdict ? { ab_verdict: data.ab_verdict } : {}),
       updated_at: new Date().toISOString()
     };
 
@@ -398,4 +399,34 @@ export async function createOrUpdateMoviePost(data) {
     console.error('createOrUpdateMoviePost error:', e);
     return { success: false, message: e.message };
   }
+}
+
+
+// YouTube admin actions. Table is created by setup_database.sql.
+export async function getYouTubeVideosAdmin() {
+  try {
+    const supabase = await checkAdmin();
+    const { data, error } = await supabase.from('youtube_videos').select('*').order('created_at', { ascending:false });
+    if (error) throw error;
+    return { success:true, data:data || [] };
+  } catch(e) { return { success:false, error:e.message }; }
+}
+export async function saveYouTubeVideo(input) {
+  try {
+    const supabase = await checkAdmin();
+    const video_id = String(input?.video_id || '').trim();
+    if (!/^[A-Za-z0-9_-]{11}$/.test(video_id)) throw new Error('Invalid YouTube video id.');
+    const payload = { video_id, title:String(input?.title || 'AB Reviews video').trim() || 'AB Reviews video', thumbnail_url:`https://i.ytimg.com/vi/${video_id}/hqdefault.jpg`, published:Boolean(input?.published), updated_at:new Date().toISOString() };
+    const { error } = await supabase.from('youtube_videos').upsert(payload, { onConflict:'video_id' });
+    if (error) throw error;
+    return { success:true, message:'YouTube video saved.' };
+  } catch(e) { return { success:false, error:e.message }; }
+}
+export async function setYouTubeVideoPublished(id, published) {
+  try { const supabase=await checkAdmin(); const {error}=await supabase.from('youtube_videos').update({published:Boolean(published),updated_at:new Date().toISOString()}).eq('id',id); if(error) throw error; return {success:true,message:published?'Video published.':'Video hidden.'}; }
+  catch(e){ return {success:false,error:e.message}; }
+}
+export async function deleteYouTubeVideo(id) {
+  try { const supabase=await checkAdmin(); const {error}=await supabase.from('youtube_videos').delete().eq('id',id); if(error) throw error; return {success:true,message:'Video deleted.'}; }
+  catch(e){ return {success:false,error:e.message}; }
 }

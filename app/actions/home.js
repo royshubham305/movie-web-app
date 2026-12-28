@@ -3,30 +3,36 @@
 import { getTrendingMovies, getPopularMovies } from '@/lib/tmdb';
 import { getCustomTrendingMovies, getCustomPopularMovies } from '@/app/actions/admin';
 
+const LIST_SIZE = 12;
+
+// Admin picks stay first. TMDB fills the rest so sections never look empty
+// with only two or three films.
+function fillList(custom, apiResults) {
+  const seen = new Set();
+  const merged = [];
+  for (const movie of [...(custom || []), ...(apiResults || [])]) {
+    if (!movie || movie.id == null || seen.has(String(movie.id))) continue;
+    seen.add(String(movie.id));
+    merged.push(movie);
+    if (merged.length >= LIST_SIZE) break;
+  }
+  return merged;
+}
+
 export async function fetchHomeDataAction(category) {
-  // --- Trending Section ---
-  // Default to custom, fallback to API if empty
-  let trendingMovies = await getCustomTrendingMovies(category);
-  let trendingMode = 'custom';
+  const [customTrending, customPopular, tmdbTrending, tmdbPopular] = await Promise.all([
+    getCustomTrendingMovies(category),
+    getCustomPopularMovies(category),
+    getTrendingMovies(category),
+    getPopularMovies(category),
+  ]);
 
-  if (!trendingMovies || trendingMovies.length === 0) {
-    const tmdbTrending = await getTrendingMovies(category);
-    trendingMovies = tmdbTrending?.results || [];
-    trendingMode = 'api';
-  }
-
-  // --- Popular Section ---
-  // Default to custom, fallback to API if empty
-  let popularMovies = await getCustomPopularMovies(category);
-  
-  if (!popularMovies || popularMovies.length === 0) {
-    const tmdbPopular = await getPopularMovies(category);
-    popularMovies = tmdbPopular?.results || [];
-  }
+  const trending = fillList(customTrending, tmdbTrending?.results);
+  const popular = fillList(customPopular, tmdbPopular?.results);
 
   return {
-    trending: trendingMovies,
-    popular: popularMovies,
-    trendingMode
+    trending,
+    popular,
+    trendingMode: customTrending?.length ? 'custom' : 'api',
   };
 }
