@@ -1,4 +1,0 @@
-import { getUpcomingMovies, getNowPlayingMovies } from '@/lib/tmdb';
-import MovieCard from '@/components/MovieCard';
-export const metadata={title:'Advance Tracking'};
-export default async function AdvancePage(){const [upcoming,now]=await Promise.all([getUpcomingMovies(),getNowPlayingMovies()]);const movies=[...(now?.results||[]),...(upcoming?.results||[])].filter((m,i,a)=>a.findIndex((x)=>x.id===m.id)===i).slice(0,20);return <div className="space-y-8"><header className="border-b border-white/10 pb-6"><h1 className="text-4xl text-ivory md:text-6xl">Advance Tracking</h1><p className="mt-3 max-w-3xl text-muted">Advance booking figures are shown only when a trusted cited source is published by Admin Desk. No advance figure is guessed. These are the films to track next.</p></header><div className="grid grid-cols-2 gap-x-5 gap-y-8 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5">{movies.map((m)=><MovieCard key={m.id} movie={m}/>)}</div></div>;}
