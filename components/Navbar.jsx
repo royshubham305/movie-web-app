@@ -1,38 +1,171 @@
 'use client';
-import { useEffect, useState } from 'react';
+
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import Image from 'next/image';
 import { usePathname } from 'next/navigation';
-import { Lock, Menu, X } from 'lucide-react';
 import SearchBar from './SearchBar';
-import NotificationBell from './NotificationBell';
-import { MENU, INDUSTRIES, QUICK } from './SideMenu';
-const LINKS = [['Home','/'],['Movies','/movies'],['Box Office','/box-office'],['News','/news'],['Reviews','/reviews'],['OTT','/category/ott'],['YouTube','/youtube']];
-export default function Navbar({ notifications = [] }) {
+import { ChevronDown, Menu, X } from 'lucide-react';
+import { CATEGORIES as CATEGORY_LINKS } from '@/lib/categories';
+
+const CATEGORIES = CATEGORY_LINKS.map((category) => ({
+  href: `/category/${category.slug}`,
+  label: category.label,
+}));
+
+const LINKS = [
+  { href: '/', label: 'Home' },
+  { href: '/news', label: 'News' },
+  { href: '/box-office', label: 'Box office' },
+];
+
+export default function Navbar() {
   const pathname = usePathname();
-  const [open,setOpen]=useState(false);
-  useEffect(()=>setOpen(false),[pathname]);
-  const active=(href)=>href==='/'?pathname==='/':pathname.startsWith(href);
-  return <header className="sticky top-0 z-50 border-b border-white/10 bg-ink/95 backdrop-blur-md">
-    <div className="mx-auto flex min-h-[76px] max-w-[1500px] items-center gap-4 px-4 py-2 md:px-8">
-      <Link href="/" className="flex shrink-0 items-center gap-3" aria-label="AB Reviews Box Office home">
-        <span className="relative h-11 w-11 overflow-hidden border border-gold/50 bg-ink"><Image src="/ab-reviews-logo.png" alt="AB Reviews logo" fill sizes="44px" className="object-cover"/></span>
-        <span><span className="block font-display text-lg leading-none text-ivory sm:text-xl">AB Reviews <span className="text-gold">Box Office</span></span><span className="mt-1 block text-xs font-semibold text-muted">@ABReviews</span></span>
-      </Link>
-      <a href="https://www.youtube.com/channel/UC3ku5JX-isEbC70j019iIgw" target="_blank" rel="noreferrer" className="hidden shrink-0 text-xs font-bold text-gold hover:text-amber-200 xl:block">YouTube channel</a>
-      <nav className="hidden items-center gap-5 xl:flex" aria-label="Primary">
-        {LINKS.map(([label,href])=><Link key={label} href={href} aria-current={active(href)?'page':undefined} className={`text-sm font-semibold hover:text-ivory ${active(href)?'text-gold':'text-muted'}`}>{label}</Link>)}
-      </nav>
-      <div className="ml-auto hidden w-56 md:block lg:w-72"><SearchBar/></div>
-      <NotificationBell items={notifications}/>
-      <Link href="/admin/dashboard" aria-label="Open Admin Desk login" title="Admin Desk" className="grid h-11 w-11 shrink-0 place-items-center border border-gold/40 text-gold hover:bg-gold hover:text-ink"><Lock size={18}/></Link>
-      <button type="button" onClick={()=>setOpen(!open)} aria-label={open?'Close menu':'Open menu'} aria-expanded={open} className="grid h-11 w-11 shrink-0 place-items-center border border-white/10 text-ivory xl:hidden">{open?<X size={20}/>:<Menu size={20}/>}</button>
-    </div>
-    {open && <div className="max-h-[80vh] overflow-y-auto border-t border-white/10 bg-ink px-4 py-5 xl:hidden">
-      <div className="mb-5 md:hidden"><SearchBar/></div>
-      <nav className="grid grid-cols-2 gap-2" aria-label="Mobile primary">{LINKS.map(([label,href])=><Link key={label} href={href} className="border border-white/10 px-3 py-3 text-sm font-semibold text-ivory">{label}</Link>)}</nav>
-      {[['Menu',MENU],['Industries',INDUSTRIES],['Quick Actions',QUICK]].map(([title,links])=><div key={title} className="mt-6"><p className="mb-2 text-[11px] font-bold uppercase tracking-[0.18em] text-gold">{title}</p><div className="grid grid-cols-2 gap-2">{links.map(([label,href])=><Link key={label} href={href} className="border border-white/10 px-3 py-2.5 text-sm text-muted">{label}</Link>)}</div></div>)}
-      <a href="https://www.youtube.com/channel/UC3ku5JX-isEbC70j019iIgw" target="_blank" rel="noreferrer" className="mt-6 block text-sm font-bold text-gold">@ABReviews on YouTube</a>
-    </div>}
-  </header>;
+  const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const [isCategoryOpen, setIsCategoryOpen] = useState(false);
+  const categoryButtonRef = useRef(null);
+
+  useEffect(() => {
+    setIsMenuOpen(false);
+    setIsCategoryOpen(false);
+  }, [pathname]);
+
+  useEffect(() => {
+    const onKeyDown = (event) => {
+      if (event.key !== 'Escape') return;
+      setIsMenuOpen(false);
+      setIsCategoryOpen(false);
+      categoryButtonRef.current?.blur();
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, []);
+
+  const isActive = (href) => (href === '/' ? pathname === '/' : pathname.startsWith(href));
+  const isCategoryActive = pathname.startsWith('/category');
+
+  return (
+    <header className="sticky top-0 z-50 border-b border-white/10 bg-ink/90 backdrop-blur-md">
+      <div className="mx-auto flex h-16 max-w-[1440px] items-center justify-between gap-6 px-4 md:h-[72px] md:px-8">
+        <Link href="/" className="group flex items-center gap-2.5" aria-label="AB Reviews, home">
+          <span className="grid h-9 w-9 place-items-center border border-gold/50 font-display text-lg leading-none text-gold transition-colors group-hover:border-gold group-hover:bg-gold/10">
+            AB
+          </span>
+          <span className="font-display text-lg leading-none text-ivory sm:text-[1.4rem]">
+            Reviews
+          </span>
+        </Link>
+
+        <nav className="hidden items-center gap-7 md:flex" aria-label="Primary">
+          {LINKS.map((link) => (
+            <Link
+              key={link.href}
+              href={link.href}
+              aria-current={isActive(link.href) ? 'page' : undefined}
+              className={`text-sm font-semibold transition-colors hover:text-ivory ${
+                isActive(link.href) ? 'text-ivory' : 'text-muted'
+              }`}
+            >
+              {link.label}
+            </Link>
+          ))}
+
+          <div
+            className="relative"
+            onMouseEnter={() => setIsCategoryOpen(true)}
+            onMouseLeave={() => setIsCategoryOpen(false)}
+          >
+            <button
+              ref={categoryButtonRef}
+              type="button"
+              onClick={() => setIsCategoryOpen((open) => !open)}
+              aria-expanded={isCategoryOpen}
+              aria-controls="category-menu"
+              className={`flex items-center gap-1.5 py-2 text-sm font-semibold transition-colors hover:text-ivory ${
+                isCategoryActive ? 'text-ivory' : 'text-muted'
+              }`}
+            >
+              Categories
+              <ChevronDown
+                size={14}
+                aria-hidden="true"
+                className={`transition-transform duration-200 ${isCategoryOpen ? 'rotate-180' : ''}`}
+              />
+            </button>
+            <div
+              id="category-menu"
+              className={`absolute left-1/2 top-full w-56 -translate-x-1/2 border border-white/10 bg-raised p-2 shadow-2xl shadow-black/50 transition-opacity duration-150 ${
+                isCategoryOpen ? 'visible opacity-100' : 'invisible opacity-0'
+              }`}
+            >
+              {CATEGORIES.map((category) => (
+                <Link
+                  key={category.href}
+                  href={category.href}
+                  onClick={() => setIsCategoryOpen(false)}
+                  className="block px-3 py-2 text-sm text-muted transition-colors hover:bg-white/5 hover:text-ivory"
+                >
+                  {category.label}
+                </Link>
+              ))}
+            </div>
+          </div>
+
+          <div className="w-56 lg:w-64">
+            <SearchBar />
+          </div>
+        </nav>
+
+        <button
+          type="button"
+          className="grid min-h-11 min-w-11 place-items-center text-ivory transition-colors hover:text-gold md:hidden"
+          onClick={() => setIsMenuOpen((open) => !open)}
+          aria-label={isMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+          aria-expanded={isMenuOpen}
+          aria-controls="mobile-menu"
+        >
+          {isMenuOpen ? <X size={22} /> : <Menu size={22} />}
+        </button>
+      </div>
+
+      <div
+        id="mobile-menu"
+        hidden={!isMenuOpen}
+        className="border-t border-white/10 bg-ink md:hidden"
+      >
+        <div className="space-y-6 px-4 py-6">
+          <SearchBar />
+
+          <nav aria-label="Mobile" className="flex flex-col">
+            {LINKS.map((link) => (
+              <Link
+                key={link.href}
+                href={link.href}
+                aria-current={isActive(link.href) ? 'page' : undefined}
+                className={`flex items-center justify-between border-b border-white/[0.07] py-3 text-base ${
+                  isActive(link.href) ? 'text-gold' : 'text-ivory'
+                }`}
+              >
+                {link.label}
+              </Link>
+            ))}
+          </nav>
+
+          <div>
+            <p className="mb-2 text-xs font-semibold uppercase tracking-[0.18em] text-white/40">Browse</p>
+            <div className="grid grid-cols-2 gap-2">
+              {CATEGORIES.map((category) => (
+                <Link
+                  key={category.href}
+                  href={category.href}
+                  className="border border-white/10 px-3 py-2.5 text-sm text-muted hover:border-white/20 hover:text-ivory"
+                >
+                  {category.label}
+                </Link>
+              ))}
+            </div>
+          </div>
+        </div>
+      </div>
+    </header>
+  );
 }

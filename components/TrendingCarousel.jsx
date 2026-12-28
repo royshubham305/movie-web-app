@@ -5,7 +5,6 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { ArrowRight, ChevronLeft, ChevronRight, Star } from 'lucide-react';
 import { BACKDROP_BASE_URL, IMAGE_BASE_URL } from '@/lib/tmdb';
-import { normalizeTitle, searchRatingLabel, languageLabel } from '@/lib/movie-utils.mjs';
 
 export default function TrendingCarousel({ movies = [] }) {
   const [currentIndex, setCurrentIndex] = useState(0);
@@ -25,7 +24,7 @@ export default function TrendingCarousel({ movies = [] }) {
 
   const currentMovie = movies[currentIndex];
   const year = currentMovie.release_date?.split('-')[0];
-  const ratingLabel = searchRatingLabel(currentMovie);
+  const rating = Number(currentMovie.vote_average);
 
   const nextSlide = () => setCurrentIndex((prev) => (prev + 1) % movies.length);
   const prevSlide = () => setCurrentIndex((prev) => (prev - 1 + movies.length) % movies.length);
@@ -67,20 +66,20 @@ export default function TrendingCarousel({ movies = [] }) {
       <div className="absolute inset-0 flex flex-col justify-end p-5 pb-16 sm:p-8 sm:pb-12 md:p-12">
         <div className="max-w-3xl animate-slideUp">
           <h2 className="mb-4 text-4xl leading-[0.98] text-ivory sm:text-5xl md:text-6xl lg:text-7xl">
-            {normalizeTitle(currentMovie.title)}
+            {currentMovie.title}
           </h2>
 
           <div className="mb-5 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-ivory/70">
-            {ratingLabel && (
+            {Number.isFinite(rating) && rating > 0 && (
               <span className="numeric inline-flex items-center gap-1.5 font-semibold text-gold">
                 <Star size={14} aria-hidden="true" className="fill-gold" />
-                {ratingLabel}
+                {rating.toFixed(1)}
               </span>
             )}
             {year && <span className="numeric">{year}</span>}
             {currentMovie.original_language && (
-              <span className="tracking-wider text-ivory/50">
-                {languageLabel(currentMovie.original_language)}
+              <span className="uppercase tracking-wider text-ivory/50">
+                {currentMovie.original_language}
               </span>
             )}
           </div>

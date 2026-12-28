@@ -1,13 +1,10 @@
 import Image from 'next/image';
-import BoxOfficeChart from '@/components/BoxOfficeChart';
 import Link from 'next/link';
 import { ArrowLeft, ArrowUpRight, Star } from 'lucide-react';
 import { getMovieDetails, IMAGE_BASE_URL, BACKDROP_BASE_URL } from '@/lib/tmdb';
 import { sortBoxOfficeRows } from '@/lib/boxoffice';
-import { normalizeTitle, ratingDisplay, searchRatingLabel, languageLabel, formatCrore, formatDate } from '@/lib/movie-utils.mjs';
 import { createClient } from '@/utils/supabase/server';
 import { cookies } from 'next/headers';
-import MissingCollectionFetch from '@/components/MissingCollectionFetch';
 
 async function getSupabaseData(id) {
   const cookieStore = cookies();
@@ -75,16 +72,10 @@ export default async function MovieDetail({ params }) {
         if (!movie) {
           movie = tmdbMovie;
         } else {
-          movie = {
-            ...tmdbMovie,
-            title: movie.title || tmdbMovie.title,
-            overview: movie.overview || tmdbMovie.overview,
-            poster_path: movie.poster_path || tmdbMovie.poster_path,
-            backdrop_path: tmdbMovie.backdrop_path || movie.backdrop_path,
-            videos: movie.videos?.results?.length ? movie.videos : tmdbMovie.videos,
-            vote_average: movie.vote_average || tmdbMovie.vote_average,
-            vote_count: tmdbMovie.vote_count,
-          };
+          movie.backdrop_path = tmdbMovie.backdrop_path || movie.backdrop_path;
+          movie.runtime = tmdbMovie.runtime || movie.runtime;
+          movie.genres = tmdbMovie.genres || movie.genres;
+          movie.production_companies = tmdbMovie.production_companies || [];
         }
       }
     } catch (err) {
@@ -136,17 +127,6 @@ export default async function MovieDetail({ params }) {
   const boxOfficeRows = sortBoxOfficeRows(
     Array.isArray(newsPost?.box_office_data) ? newsPost.box_office_data : []
   );
-  const cast = movie.credits?.cast?.slice(0, 10) || [];
-  const directors = movie.credits?.crew?.filter((person) => person.job === 'Director') || [];
-  const producers = movie.credits?.crew?.filter((person) => person.job === 'Producer') || [];
-  const ratingInfo = ratingDisplay(movie);
-  const ratingLabel = searchRatingLabel(movie);
-  const moneyLabel = (value) =>
-    Number(value) > 0 ? `$${Number(value).toLocaleString('en-US')}` : 'Not available';
-  const boxOfficeSource = newsPost?.box_office_source || boxOfficeRows.find((row) => row.source)?.source || null;
-  const boxOfficeLabel = newsPost?.box_office_label || boxOfficeRows.find((row) => row.label)?.label || null;
-  const boxOfficeUpdated = formatDate(newsPost?.updated_at || newsPost?.created_at);
-  const verdict = newsPost?.ab_verdict || null;
 
   return (
     <div className="space-y-14">
@@ -192,13 +172,13 @@ export default async function MovieDetail({ params }) {
           </div>
 
           <div>
-            <h1 className="text-4xl leading-[0.98] text-ivory md:text-6xl">{normalizeTitle(movie.title)}</h1>
+            <h1 className="text-4xl leading-[0.98] text-ivory md:text-6xl">{movie.title}</h1>
 
             <div className="numeric mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-muted">
-              {ratingLabel && (
+              {Number.isFinite(rating) && rating > 0 && (
                 <span className="inline-flex items-center gap-1.5 font-semibold text-gold">
                   <Star size={14} aria-hidden="true" className="fill-gold" />
-                  {ratingLabel}
+                  {rating.toFixed(1)}
                 </span>
               )}
               {year && <span>{year}</span>}
@@ -247,10 +227,10 @@ export default async function MovieDetail({ params }) {
             </p>
           </section>
 
-          {true && (
+          {(boxOfficeRows.length > 0 || extraData?.box_office_collection || extraData?.ott_providers?.length) && (
             <section aria-labelledby="insights-heading">
               <h2 id="insights-heading" className="mb-4 border-b border-white/10 pb-3 text-2xl text-ivory">
-                Box office
+                Release notes
               </h2>
 
               {boxOfficeRows.length > 0 ? (
@@ -267,59 +247,25 @@ export default async function MovieDetail({ params }) {
                       {boxOfficeRows.map((row, index) => (
                         <tr key={index} className="border-t border-white/10">
                           <td className="px-4 py-3 text-ivory/80">{row.day}</td>
-                          <td className="numeric px-4 py-3 text-right font-semibold text-gold">{formatCrore(row.amount)}</td>
+                          <td className="numeric px-4 py-3 text-right font-semibold text-gold">{row.amount}</td>
                         </tr>
                       ))}
                     </tbody>
                   </table>
                 </div>
               ) : (
-                newsPost?.ott_note ? <p className="border border-gold/30 bg-gold/10 px-5 py-8 text-sm text-gold">{newsPost.ott_note}</p> : <MissingCollectionFetch movieId={newsPost?.id || id} title={normalizeTitle(movie.title)} />
-              )}
-              {boxOfficeRows.length > 0 && <div className="mt-5"><BoxOfficeChart data={boxOfficeRows} source={boxOfficeSource} label={boxOfficeLabel} updated={boxOfficeUpdated} /></div>}
-              <p className="mt-3 text-xs leading-relaxed text-white/45">
-                Source: {boxOfficeSource || 'Source not recorded'}
-                {boxOfficeLabel ? ` · ${boxOfficeLabel}` : ''}
-                {boxOfficeUpdated ? ` · Updated ${boxOfficeUpdated}` : ''}
-              </p>
-            </section>
-          )}
-
-          <section aria-labelledby="verdict-heading">
-            <h2 id="verdict-heading" className="mb-4 border-b border-white/10 pb-3 text-2xl text-ivory">
-              AB Reviews verdict
-            </h2>
-            <p className="max-w-[68ch] text-base leading-relaxed text-ivory/75">
-              {newsPost?.critic_rating ? `${Number(newsPost.critic_rating).toFixed(1)} / 5. ` : ''}{newsPost?.review_text || verdict || 'Not rated yet by AB Reviews.'}
-            </p>
-          </section>
-
-          {(cast.length > 0 || directors.length > 0 || producers.length > 0) && (
-            <section aria-labelledby="cast-heading">
-              <h2 id="cast-heading" className="mb-4 border-b border-white/10 pb-3 text-2xl text-ivory">
-                Cast and crew
-              </h2>
-              {directors.length > 0 && (
-                <p className="text-sm text-muted">
-                  <span className="font-semibold text-ivory">Director:</span>{' '}
-                  {directors.map((person) => person.name).join(', ')}
-                </p>
-              )}
-              {producers.length > 0 && (
-                <p className="mt-2 text-sm text-muted">
-                  <span className="font-semibold text-ivory">Producer:</span>{' '}
-                  {producers.map((person) => person.name).join(', ')}
-                </p>
-              )}
-              {cast.length > 0 && (
-                <ul className="mt-5 grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-3">
-                  {cast.map((person) => (
-                    <li key={person.id || person.name}>
-                      <p className="text-sm font-semibold text-ivory">{person.name}</p>
-                      {person.character && <p className="text-xs text-white/45">{person.character}</p>}
-                    </li>
-                  ))}
-                </ul>
+                <div className="grid gap-6 border border-white/10 p-5 sm:grid-cols-2">
+                  <div>
+                    <p className="text-[11px] uppercase tracking-[0.16em] text-white/40">Box office</p>
+                    <p className="mt-1 text-lg text-ivory">{extraData?.box_office_collection || 'Not reported yet'}</p>
+                  </div>
+                  <div>
+                    <p className="text-[11px] uppercase tracking-[0.16em] text-white/40">Where to watch</p>
+                    <p className="mt-1 text-lg text-ivory">
+                      {extraData?.ott_providers?.length ? 'See streaming options' : 'Not announced'}
+                    </p>
+                  </div>
+                </div>
               )}
             </section>
           )}
@@ -385,24 +331,8 @@ export default async function MovieDetail({ params }) {
               <div className="flex items-baseline justify-between gap-4">
                 <dt className="text-white/40">Rating</dt>
                 <dd className="numeric text-right text-ivory/80">
-                  {ratingLabel || 'Not available'}
+                  {Number.isFinite(rating) && rating > 0 ? `${rating.toFixed(1)} / 10` : '—'}
                 </dd>
-              </div>
-              <div className="flex items-baseline justify-between gap-4">
-                <dt className="text-white/40">Language</dt>
-                <dd className="text-right text-ivory/80">{languageLabel(movie.original_language)}</dd>
-              </div>
-              <div className="flex items-baseline justify-between gap-4">
-                <dt className="text-white/40">Budget</dt>
-                <dd className="numeric text-right text-ivory/80">{moneyLabel(movie.budget)}</dd>
-              </div>
-              <div className="flex items-baseline justify-between gap-4">
-                <dt className="text-white/40">TMDB revenue</dt>
-                <dd className="numeric text-right text-ivory/80">{moneyLabel(movie.revenue)}</dd>
-              </div>
-              <div className="flex items-baseline justify-between gap-4">
-                <dt className="text-white/40">TMDB id</dt>
-                <dd className="numeric text-right text-ivory/80">{movie.id}</dd>
               </div>
             </dl>
           </section>

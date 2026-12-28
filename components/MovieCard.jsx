@@ -2,18 +2,22 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { Star } from 'lucide-react';
 import { IMAGE_BASE_URL } from '@/lib/tmdb';
-import { normalizeTitle, ratingDisplay, releaseYear, languageLabel } from '@/lib/movie-utils.mjs';
 
-export default function MovieCard({ movie, showMeta = false }) {
+export default function MovieCard({ movie }) {
   const posterSrc = movie.poster_path?.startsWith('http')
     ? movie.poster_path
     : movie.poster_path
       ? `${IMAGE_BASE_URL}${movie.poster_path}`
       : null;
 
-  const title = normalizeTitle(movie.title || movie.name);
-  const year = releaseYear(movie);
-  const ratingInfo = ratingDisplay(movie);
+  const title = movie.title || movie.name;
+  const date = movie.release_date || movie.first_air_date;
+  const year = date?.split('-')?.[0];
+  const rating = typeof movie.vote_average === 'number'
+    ? movie.vote_average
+    : movie.vote_average
+      ? Number(movie.vote_average)
+      : null;
 
   return (
     <Link
@@ -35,11 +39,10 @@ export default function MovieCard({ movie, showMeta = false }) {
           </div>
         )}
 
-        {ratingInfo && (
+        {Number.isFinite(rating) && rating > 0 && (
           <span className="numeric absolute right-2 top-2 inline-flex items-center gap-1 bg-ink/80 px-2 py-1 text-[11px] font-semibold text-gold backdrop-blur-sm">
             <Star size={11} aria-hidden="true" className="fill-gold" />
-            {ratingInfo.rating.toFixed(1)}
-            {ratingInfo.votes ? <span className="text-white/50">({ratingInfo.votes.toLocaleString('en-IN')})</span> : null}
+            {rating.toFixed(1)}
           </span>
         )}
       </div>
@@ -49,9 +52,7 @@ export default function MovieCard({ movie, showMeta = false }) {
           {title || 'Untitled'}
         </h3>
         <p className="numeric mt-1 text-xs text-white/45">
-          {year || 'Year not available'}
-          {showMeta && movie.original_language ? ` · ${languageLabel(movie.original_language)}` : ''}
-          {showMeta && movie.id ? ` · TMDB ${movie.id}` : ''}
+          {year || '—'}
         </p>
       </div>
     </Link>

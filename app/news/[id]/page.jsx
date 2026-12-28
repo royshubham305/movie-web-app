@@ -1,5 +1,4 @@
 import { createClient } from '@/utils/supabase/server';
-import { normalizeTitle, ratingDisplay } from '@/lib/movie-utils.mjs';
 import { cookies } from 'next/headers';
 import Image from 'next/image';
 import Link from 'next/link';
@@ -53,14 +52,14 @@ export default async function NewsDetailPage({ params }) {
       <article>
         <header className="border-b border-white/10 pb-8">
           <p className="numeric mb-4 text-xs uppercase tracking-[0.16em] text-white/40">{published}</p>
-          <h1 className="max-w-3xl text-4xl leading-[1.02] text-ivory md:text-5xl">{normalizeTitle(post.title)}</h1>
+          <h1 className="max-w-3xl text-4xl leading-[1.02] text-ivory md:text-5xl">{post.title}</h1>
 
           <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-muted">
             {post.release_date && <span>Released {post.release_date}</span>}
-            {ratingDisplay(post) && (
+            {post.rating && (
               <span className="inline-flex items-center gap-1.5 font-semibold text-gold">
                 <Star size={14} aria-hidden="true" className="fill-gold" />
-                {ratingDisplay(post).rating.toFixed(1)} / 10
+                {post.rating} / 10
               </span>
             )}
           </div>
@@ -72,7 +71,7 @@ export default async function NewsDetailPage({ params }) {
               src={`https://www.youtube.com/embed/${post.video_key}`}
               className="h-full w-full"
               allowFullScreen
-              title={`${normalizeTitle(post.title)} trailer`}
+              title={`${post.title} trailer`}
             />
           </div>
         )}
@@ -82,7 +81,7 @@ export default async function NewsDetailPage({ params }) {
             <div className="relative mx-auto aspect-[2/3] w-48 overflow-hidden border border-white/10 bg-raised md:mx-0 md:w-full">
               <Image
                 src={post.image_url}
-                alt={`${normalizeTitle(post.title)} poster`}
+                alt={`${post.title} poster`}
                 fill
                 sizes="240px"
                 className="object-cover"

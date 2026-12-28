@@ -129,10 +129,10 @@ export default function HomeFeed({ initialTrending, initialPopular, initialTrend
           )
         ) : displayTrending?.length ? (
           trendingMode === 'custom' ? (
-            <TrendingCarousel movies={displayTrending.slice(0, 12)} />
+            <TrendingCarousel movies={displayTrending.slice(0, 10)} />
           ) : (
             <div className="grid grid-cols-2 gap-x-5 gap-y-8 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
-              {displayTrending.slice(0, 12).map((movie) => (
+              {displayTrending.slice(0, 10).map((movie) => (
                 <MovieCard key={movie.id} movie={movie} />
               ))}
             </div>
@@ -150,7 +150,7 @@ export default function HomeFeed({ initialTrending, initialPopular, initialTrend
             Popular films{sectionTitle}
           </h2>
           <span className="numeric text-xs text-white/40">
-            {loading ? 'Updating…' : popular?.length ? `${Math.min(popular.length, 12)} films` : ''}
+            {loading ? 'Updating…' : popular?.length ? `${Math.min(popular.length, 10)} films` : ''}
           </span>
         </div>
 
@@ -160,7 +160,7 @@ export default function HomeFeed({ initialTrending, initialPopular, initialTrend
                 <CardSkeleton key={index} prefix="popular" index={index} />
               ))
             : popular?.length
-              ? popular.slice(0, 12).map((movie) => <MovieCard key={movie.id} movie={movie} />)
+              ? popular.slice(0, 10).map((movie) => <MovieCard key={movie.id} movie={movie} />)
               : (
                 <p className="col-span-full border border-white/10 px-6 py-16 text-center text-sm text-muted">
                   No films found in this selection. Try another industry.

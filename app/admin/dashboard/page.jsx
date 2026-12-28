@@ -9,29 +9,21 @@ import MovieEditor from './MovieEditor';
 import TrendingManager from './TrendingManager';
 import PopularManager from './PopularManager';
 import BoxOfficeManager from './BoxOfficeManager';
-import YouTubeManager from './YouTubeManager';
-import { TrendingLivePanel, WelcomePanel, AdminAccessPanel, CriticReviewPanel, CustomArticlePanel } from './FinalAdminPanels';
 import { LogOut } from 'lucide-react';
 
 const initialState = { message: '', type: '' };
 
 const TABS = [
-  { id: 'live_google', label: 'Live Google Box Office' },
-  { id: 'trending_live', label: 'Trending Live' },
-  { id: 'day_wise', label: 'Edit Day Wise Collections' },
-  { id: 'import', label: '1 Click TMDB Import' },
-  { id: 'critic', label: '5 Star Critic Reviews' },
-  { id: 'editor', label: 'Manage Page' },
-  { id: 'lists', label: 'Trending Popular' },
-  { id: 'news', label: 'Post News' },
-  { id: 'articles', label: 'Custom Articles' },
-  { id: 'youtube', label: 'YouTube' },
-  { id: 'welcome', label: 'Welcome Message' },
-  { id: 'access', label: 'Admin Access' },
+  { id: 'editor', label: 'Manage pages' },
+  { id: 'import', label: 'Import films' },
+  { id: 'featured', label: 'Trending' },
+  { id: 'popular', label: 'Popular' },
+  { id: 'box_office', label: 'Box office' },
+  { id: 'news', label: 'Post news' },
 ];
 
 export default function AdminDashboard() {
-  const [activeTab, setActiveTab] = useState('live_google');
+  const [activeTab, setActiveTab] = useState('editor');
   const [postState, postAction] = useFormState(publishPost, initialState);
 
   return (
@@ -39,7 +31,7 @@ export default function AdminDashboard() {
       <div className="mb-8 flex flex-col gap-4 border-b border-white/10 pb-6 md:flex-row md:items-end md:justify-between">
         <div>
           <h1 className="text-3xl text-ivory md:text-4xl">Admin dashboard</h1>
-          <p className="mt-2 text-sm text-muted">Private Admin Control Desk. Invite only access. This panel never auto refreshes, has no popup, no Year field and no API key input, so your search and forms stay as you left them.</p>
+          <p className="mt-2 text-sm text-muted">Manage trending, popular, news, and site content.</p>
         </div>
         <form action={signOut}>
           <button className="inline-flex items-center gap-2 border border-red-400/30 px-4 py-2 text-sm font-semibold text-red-300 transition-colors hover:border-red-400/60 hover:bg-red-950/20">
@@ -90,25 +82,19 @@ export default function AdminDashboard() {
         ))}
       </div>
 
-      {/* Panels stay mounted. Switching tabs or waiting never resets admin
-          search text or half filled forms, and nothing auto refreshes here. */}
-      <div className="grid grid-cols-1 gap-6">
-        <div id="panel-live_google" role="tabpanel" aria-labelledby="tab-live_google" hidden={activeTab !== 'live_google'}><BoxOfficeManager /></div>
-        <div id="panel-trending_live" role="tabpanel" aria-labelledby="tab-trending_live" hidden={activeTab !== 'trending_live'}><TrendingLivePanel /></div>
-        <div id="panel-day_wise" role="tabpanel" aria-labelledby="tab-day_wise" hidden={activeTab !== 'day_wise'}><BoxOfficeManager /></div>
-        <div id="panel-critic" role="tabpanel" aria-labelledby="tab-critic" hidden={activeTab !== 'critic'}><CriticReviewPanel /></div>
-        <div id="panel-editor" role="tabpanel" aria-labelledby="tab-editor" hidden={activeTab !== 'editor'}>
-          <MovieEditor />
-        </div>
-        <div id="panel-import" role="tabpanel" aria-labelledby="tab-import" hidden={activeTab !== 'import'}>
-          <MovieImporter />
-        </div>
-        <div id="panel-lists" role="tabpanel" aria-labelledby="tab-lists" hidden={activeTab !== 'lists'} className="space-y-10">
-          <section aria-label="Trending"><h2 className="mb-4 text-xl text-ivory">Trending</h2><TrendingManager /></section>
-          <section aria-label="Popular"><h2 className="mb-4 text-xl text-ivory">Popular</h2><PopularManager /></section>
-        </div>
+      <div
+        id={`panel-${activeTab}`}
+        role="tabpanel"
+        aria-labelledby={`tab-${activeTab}`}
+        className="grid grid-cols-1 gap-6"
+      >
+        {activeTab === 'editor' && <MovieEditor />}
+        {activeTab === 'import' && <MovieImporter />}
+        {activeTab === 'featured' && <TrendingManager />}
+        {activeTab === 'popular' && <PopularManager />}
+        {activeTab === 'box_office' && <BoxOfficeManager />}
 
-        <div id="panel-news" role="tabpanel" aria-labelledby="tab-news" hidden={activeTab !== 'news'}>
+        {activeTab === 'news' && (
           <div className="border border-white/10 p-6">
             <h2 className="text-xl text-ivory">Post news / update</h2>
             <p className="mb-5 mt-1 text-sm text-muted">
@@ -139,13 +125,7 @@ export default function AdminDashboard() {
               </button>
             </form>
           </div>
-        </div>
-        <div id="panel-articles" role="tabpanel" aria-labelledby="tab-articles" hidden={activeTab !== 'articles'}><CustomArticlePanel /></div>
-        <div id="panel-youtube" role="tabpanel" aria-labelledby="tab-youtube" hidden={activeTab !== 'youtube'}>
-          <YouTubeManager />
-        </div>
-        <div id="panel-welcome" role="tabpanel" aria-labelledby="tab-welcome" hidden={activeTab !== 'welcome'}><WelcomePanel /></div>
-        <div id="panel-access" role="tabpanel" aria-labelledby="tab-access" hidden={activeTab !== 'access'}><AdminAccessPanel /></div>
+        )}
       </div>
     </div>
   );
